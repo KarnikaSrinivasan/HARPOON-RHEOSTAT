@@ -165,6 +165,7 @@
   let dragStartX = 0;
   let dragStartY = 0;
   let polarityLinked = false;
+  let completedBridges = [false, false];
   let tutorialStep = 0;
 
   // Selectable interactive controls (winches & polarity blocks)
@@ -303,6 +304,8 @@
     floatingTexts = [];
     spawnTimer = 0.5;
     tutorialStep = 0;
+    completedBridges = [false, false];
+    polarityLinked = false;
     resetHarpoon();
     initClouds();
 
@@ -381,8 +384,10 @@
     cableVal.textContent = anySnapped ? "SNAPPED" : anyUnstable ? "UNSTABLE" : "OK";
     cableVal.style.color = anySnapped ? "#f43f5e" : anyUnstable ? "#f59e0b" : "#5eead4";
 
-    bridgeVal.textContent = polarityLinked ? "100%" : "0%";
-    bridgeVal.style.color = polarityLinked ? "#5eead4" : "#d9a441";
+    const totalTargets = currentLevelIdx === 0 ? 1 : 2;
+    const doneTargets = completedBridges.slice(0, totalTargets).filter(Boolean).length;
+    bridgeVal.textContent = `${doneTargets}/${totalTargets} (${Math.round((doneTargets / totalTargets) * 100)}%)`;
+    bridgeVal.style.color = doneTargets === totalTargets ? "#5eead4" : "#d9a441";
 
     warningVal.textContent = activeCollisionMsg;
     warningVal.style.color = activeCollisionMsg === "CLEAR" ? "#5eead4" : "#f43f5e";
@@ -792,12 +797,20 @@
     }
 
     let connectedPairs = 0;
-    for (const [a, b] of pairs) {
+    pairs.forEach(([a, b], idx) => {
       const dist = Math.hypot(a.x - b.x, a.y - b.y);
       const opposite = a.polarity !== b.polarity;
 
       if (opposite && dist <= 130) {
         connectedPairs += 1;
+        if (!completedBridges[idx]) {
+          completedBridges[idx] = true;
+          score += 50;
+          audio.dock();
+          addParticles((a.x + b.x) / 2, (a.y + b.y) / 2, "#5eead4", 16);
+          addFloatingText((a.x + b.x) / 2 - 48, (a.y + b.y) / 2 - 22, `BRIDGE ${idx + 1} COMPLETE! +50`, "#5eead4");
+          syncHud();
+        }
         const angle = Math.atan2(b.y - a.y, b.x - a.x);
         ctx.save();
         ctx.translate(a.x, a.y);
@@ -823,39 +836,35 @@
           ctx.stroke();
         }
         ctx.restore();
-      } else if (!opposite && dist <= 130) {
-        ctx.save();
-        ctx.strokeStyle = "rgba(244, 63, 94, 0.65)";
-        ctx.lineWidth = 2;
-        ctx.setLineDash([4, 6]);
-        ctx.beginPath();
-        ctx.moveTo(a.x, a.y);
-        ctx.lineTo(b.x, b.y);
-        ctx.stroke();
-        ctx.setLineDash([]);
-        ctx.fillStyle = "#f43f5e";
-        ctx.font = "bold 10px Segoe UI";
-        ctx.fillText("INCOMPATIBLE", (a.x + b.x) / 2 - 34, (a.y + b.y) / 2 - 10);
-        ctx.restore();
+      } else {
+        if (completedBridges[idx]) {
+          completedBridges[idx] = false;
+          syncHud();
+        }
+        if (!opposite && dist <= 130) {
+          ctx.save();
+          ctx.strokeStyle = "rgba(244, 63, 94, 0.65)";
+          ctx.lineWidth = 2;
+          ctx.setLineDash([4, 6]);
+          ctx.beginPath();
+          ctx.moveTo(a.x, a.y);
+          ctx.lineTo(b.x, b.y);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.fillStyle = "#f43f5e";
+          ctx.font = "bold 10px Segoe UI";
+          ctx.fillText("INCOMPATIBLE", (a.x + b.x) / 2 - 34, (a.y + b.y) / 2 - 10);
+          ctx.restore();
+        }
       }
-    }
+    });
 
     const allConnected = connectedPairs === pairs.length;
     if (allConnected && !polarityLinked) {
       polarityLinked = true;
-      score += 50 * pairs.length;
       if (currentLevelIdx === 0 && tutorialStep === 2) tutorialStep = 3;
-      audio.dock();
-      const [firstA, firstB] = pairs[0];
-      addParticles((firstA.x + firstB.x) / 2, (firstA.y + firstB.y) / 2, "#5eead4", 18);
-      addFloatingText(
-        (firstA.x + firstB.x) / 2 - 52,
-        (firstA.y + firstB.y) / 2 - 22,
-        `BRIDGE COMPLETE! +${50 * pairs.length}`,
-        "#5eead4"
-      );
       syncHud();
-      if (currentLevelIdx === 0 && activeCollisionMsg === "CLEAR" && state === "PLAYING") {
+      if (activeCollisionMsg === "CLEAR" && state === "PLAYING") {
         setTimeout(() => {
           if (state === "PLAYING" && polarityLinked) showVictory();
         }, 600);
