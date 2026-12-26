@@ -170,7 +170,9 @@
     { id: "mid-winch", type: "winch", label: "Mid-Sky Winch", x: W * 0.52 + 118, y: H - 169, r: 20, linkedId: "pol-2", pulse: 0, cableStress: 0, snapped: false, repairHits: 0 },
     { id: "relay-winch", type: "winch", label: "Relay Pier Winch", x: W - 250 + 148, y: 196, r: 20, linkedId: "pol-1", pulse: 0, cableStress: 0, snapped: false, repairHits: 0 },
     { id: "pol-1", type: "polarity", label: "Polarity Block A", x: 470, y: 245, baseY: 245, r: 22, polarity: 1, offsetDir: 1 },
-    { id: "pol-2", type: "polarity", label: "Polarity Block B", x: 740, y: 315, baseY: 315, r: 22, polarity: -1, offsetDir: 1 }
+    { id: "pol-2", type: "polarity", label: "Polarity Block B", x: 740, y: 315, baseY: 315, r: 22, polarity: -1, offsetDir: 1 },
+    { id: "pol-3", type: "polarity", label: "Polarity Block C", x: 560, y: 155, baseY: 155, r: 22, polarity: 1, offsetDir: -1, minLevel: 1 },
+    { id: "pol-4", type: "polarity", label: "Polarity Block D", x: 860, y: 235, baseY: 235, r: 22, polarity: -1, offsetDir: 1, minLevel: 1 }
   ];
 
   function initClouds() {
@@ -761,62 +763,54 @@
     }
   }
 
+  function getActiveInteractables() {
+    return interactables.filter((item) => !item.minLevel || currentLevelIdx >= item.minLevel);
+  }
+
   function drawPolarityConnections() {
-    const polBlocks = interactables.filter((b) => b.type === "polarity");
-    if (polBlocks.length < 2) {
+    const polBlocks = getActiveInteractables().filter((b) => b.type === "polarity");
+    const pairs = [];
+    for (let i = 0; i + 1 < polBlocks.length; i += 2) {
+      pairs.push([polBlocks[i], polBlocks[i + 1]]);
+    }
+    if (pairs.length === 0) {
       polarityLinked = false;
       return;
     }
-    const [a, b] = polBlocks;
-    const dist = Math.hypot(a.x - b.x, a.y - b.y);
-    const opposite = a.polarity !== b.polarity;
 
-    if (opposite && dist <= 130) {
-      if (!polarityLinked) {
-        polarityLinked = true;
-        score += 50;
-        if (currentLevelIdx === 0 && tutorialStep === 2) tutorialStep = 3;
-        audio.dock();
-        addParticles((a.x + b.x) / 2, (a.y + b.y) / 2, "#5eead4", 18);
-        addFloatingText((a.x + b.x) / 2 - 52, (a.y + b.y) / 2 - 22, "BRIDGE COMPLETE! +50", "#5eead4");
-        syncHud();
-        if (currentLevelIdx === 0 && activeCollisionMsg === "CLEAR" && state === "PLAYING") {
-          setTimeout(() => {
-            if (state === "PLAYING" && polarityLinked) showVictory();
-          }, 600);
-        }
-      }
-      // Stable sky-bridge deck between opposite-polarity blocks
-      const angle = Math.atan2(b.y - a.y, b.x - a.x);
-      ctx.save();
-      ctx.translate(a.x, a.y);
-      ctx.rotate(angle);
+    let connectedPairs = 0;
+    for (const [a, b] of pairs) {
+      const dist = Math.hypot(a.x - b.x, a.y - b.y);
+      const opposite = a.polarity !== b.polarity;
 
-      ctx.shadowColor = "#5eead4";
-      ctx.shadowBlur = 12;
-      ctx.fillStyle = "rgba(30, 41, 59, 0.9)";
-      ctx.strokeStyle = "#5eead4";
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.roundRect(0, -8, dist, 16, 4);
-      ctx.fill();
-      ctx.stroke();
+      if (opposite && dist <= 130) {
+        connectedPairs += 1;
+        const angle = Math.atan2(b.y - a.y, b.x - a.x);
+        ctx.save();
+        ctx.translate(a.x, a.y);
+        ctx.rotate(angle);
 
-      // Bridge deck planks
-      ctx.shadowBlur = 0;
-      ctx.strokeStyle = "#d9a441";
-      ctx.lineWidth = 2;
-      for (let px = 14; px < dist - 10; px += 18) {
+        ctx.shadowColor = "#5eead4";
+        ctx.shadowBlur = 12;
+        ctx.fillStyle = "rgba(30, 41, 59, 0.9)";
+        ctx.strokeStyle = "#5eead4";
+        ctx.lineWidth = 2.5;
         ctx.beginPath();
-        ctx.moveTo(px, -6);
-        ctx.lineTo(px, 6);
+        ctx.roundRect(0, -8, dist, 16, 4);
+        ctx.fill();
         ctx.stroke();
-      }
-      ctx.restore();
-    } else {
-      polarityLinked = false;
-      // Incompatible same-polarity blocks cannot form a bridge
-      if (!opposite && dist <= 130) {
+
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = "#d9a441";
+        ctx.lineWidth = 2;
+        for (let px = 14; px < dist - 10; px += 18) {
+          ctx.beginPath();
+          ctx.moveTo(px, -6);
+          ctx.lineTo(px, 6);
+          ctx.stroke();
+        }
+        ctx.restore();
+      } else if (!opposite && dist <= 130) {
         ctx.save();
         ctx.strokeStyle = "rgba(244, 63, 94, 0.65)";
         ctx.lineWidth = 2;
@@ -832,10 +826,34 @@
         ctx.restore();
       }
     }
+
+    const allConnected = connectedPairs === pairs.length;
+    if (allConnected && !polarityLinked) {
+      polarityLinked = true;
+      score += 50 * pairs.length;
+      if (currentLevelIdx === 0 && tutorialStep === 2) tutorialStep = 3;
+      audio.dock();
+      const [firstA, firstB] = pairs[0];
+      addParticles((firstA.x + firstB.x) / 2, (firstA.y + firstB.y) / 2, "#5eead4", 18);
+      addFloatingText(
+        (firstA.x + firstB.x) / 2 - 52,
+        (firstA.y + firstB.y) / 2 - 22,
+        `BRIDGE COMPLETE! +${50 * pairs.length}`,
+        "#5eead4"
+      );
+      syncHud();
+      if (currentLevelIdx === 0 && activeCollisionMsg === "CLEAR" && state === "PLAYING") {
+        setTimeout(() => {
+          if (state === "PLAYING" && polarityLinked) showVictory();
+        }, 600);
+      }
+    } else if (!allConnected) {
+      polarityLinked = false;
+    }
   }
 
   function drawInteractableHighlights() {
-    interactables.forEach((item, idx) => {
+    getActiveInteractables().forEach((item, idx) => {
       const isSelected = idx === selectedControlIdx;
       ctx.save();
       if (item.type === "polarity") {
@@ -1183,8 +1201,9 @@
     const cy = ((e.clientY - rect.top) / rect.height) * H;
 
     // Check if player clicked a selectable machine or polarity block
-    for (let i = 0; i < interactables.length; i++) {
-      const item = interactables[i];
+    const activeItems = getActiveInteractables();
+    for (let i = 0; i < activeItems.length; i++) {
+      const item = activeItems[i];
       if (Math.hypot(cx - item.x, cy - item.y) <= item.r + 6) {
         selectedControlIdx = i;
         if (item.type === "polarity") {
@@ -1240,12 +1259,14 @@
       }
     } else if (e.code === "KeyA" || e.code === "ArrowLeft") {
       if (state === "PLAYING") {
-        selectedControlIdx = (selectedControlIdx - 1 + interactables.length) % interactables.length;
+        const len = getActiveInteractables().length;
+        selectedControlIdx = (selectedControlIdx - 1 + len) % len;
         audio.tick();
       }
     } else if (e.code === "KeyD" || e.code === "ArrowRight") {
       if (state === "PLAYING") {
-        selectedControlIdx = (selectedControlIdx + 1) % interactables.length;
+        const len = getActiveInteractables().length;
+        selectedControlIdx = (selectedControlIdx + 1) % len;
         audio.tick();
       }
     } else if (e.code === "KeyE") {
