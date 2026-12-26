@@ -23,6 +23,7 @@
   const timeVal = document.getElementById("timeVal");
   const muteBtn = document.getElementById("muteBtn");
   const pauseBtn = document.getElementById("pauseBtn");
+  const hudRestartBtn = document.getElementById("hudRestartBtn");
 
   const startOverlay = document.getElementById("startOverlay");
   const instructionsOverlay = document.getElementById("instructionsOverlay");
@@ -1477,6 +1478,7 @@
   });
 
   pauseBtn.addEventListener("click", togglePause);
+  hudRestartBtn.addEventListener("click", startGame);
   startBtn.addEventListener("click", startGame);
   resumeBtn.addEventListener("click", togglePause);
   restartFromPauseBtn.addEventListener("click", startGame);
