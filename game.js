@@ -311,6 +311,15 @@
     charge = 0;
   }
 
+  function hideAllOverlays() {
+    startOverlay.classList.add("hidden");
+    instructionsOverlay.classList.add("hidden");
+    levelSelectOverlay.classList.add("hidden");
+    pauseOverlay.classList.add("hidden");
+    victoryOverlay.classList.add("hidden");
+    gameOverOverlay.classList.add("hidden");
+  }
+
   function startGame() {
     audio.init();
     const lvl = LEVELS[currentLevelIdx];
@@ -319,6 +328,7 @@
     spools = lvl.spools;
     timeLeft = lvl.duration;
     rheostat = 0.7;
+    lane2Rheostat = 0.7;
     whales = [];
     particles = [];
     floatingTexts = [];
@@ -335,10 +345,7 @@
     for (let i = 0; i < 4; i++) spawnWhale();
 
     state = "PLAYING";
-    startOverlay.classList.add("hidden");
-    pauseOverlay.classList.add("hidden");
-    victoryOverlay.classList.add("hidden");
-    gameOverOverlay.classList.add("hidden");
+    hideAllOverlays();
     hud.classList.remove("hidden");
     objectiveBanner.classList.remove("hidden");
     syncHud();
@@ -355,6 +362,7 @@
     victoryScoreEl.textContent = score;
     victoryDockedEl.textContent = dockedCount;
     audio.dock();
+    hideAllOverlays();
     victoryOverlay.classList.remove("hidden");
   }
 
@@ -382,6 +390,7 @@
     finalScoreEl.textContent = score;
     finalDockedEl.textContent = dockedCount;
     bestScoreEl.textContent = bestScore;
+    hideAllOverlays();
     gameOverOverlay.classList.remove("hidden");
   }
 
@@ -1475,7 +1484,7 @@
   victoryRestartBtn.addEventListener("click", startGame);
 
   victoryMenuBtn.addEventListener("click", () => {
-    victoryOverlay.classList.add("hidden");
+    hideAllOverlays();
     hud.classList.add("hidden");
     objectiveBanner.classList.add("hidden");
     state = "START";
@@ -1483,7 +1492,7 @@
   });
 
   victoryLevelSelectBtn.addEventListener("click", () => {
-    victoryOverlay.classList.add("hidden");
+    hideAllOverlays();
     hud.classList.add("hidden");
     objectiveBanner.classList.add("hidden");
     state = "START";
