@@ -155,6 +155,7 @@
   let dragStartX = 0;
   let dragStartY = 0;
   let polarityLinked = false;
+  let tutorialStep = 0;
 
   // Selectable interactive controls (winches & polarity blocks)
   const interactables = [
@@ -289,6 +290,7 @@
     particles = [];
     floatingTexts = [];
     spawnTimer = 0.5;
+    tutorialStep = 0;
     resetHarpoon();
     initClouds();
 
@@ -352,7 +354,17 @@
     warningVal.textContent = activeCollisionMsg;
     warningVal.style.color = activeCollisionMsg === "CLEAR" ? "#5eead4" : "#f43f5e";
 
-    if (anySnapped) {
+    if (currentLevelIdx === 0) {
+      if (tutorialStep === 0) {
+        objectiveVal.textContent = "Step 1/3: Press [W] / [S] or Scroll to adjust Resistance & Conveyor Speed.";
+      } else if (tutorialStep === 1) {
+        objectiveVal.textContent = "Step 2/3: Press [E] to activate the Main Dock Winch.";
+      } else if (tutorialStep === 2) {
+        objectiveVal.textContent = "Step 3/3: Drag + and - blocks together to build a bridge, or harpoon a Sky-Whale!";
+      } else {
+        objectiveVal.textContent = "Tutorial Complete! Dock Sky-Whales before the shift ends.";
+      }
+    } else if (anySnapped) {
       objectiveVal.textContent = "Select the snapped winch and press [E] to repair the cable!";
     } else if (!polarityLinked) {
       objectiveVal.textContent = "Drag opposite-polarity blocks (+ & -) together to build a bridge, or harpoon sky-whales!";
@@ -515,6 +527,7 @@
         audio.dock();
         score += w.points;
         dockedCount += 1;
+        if (currentLevelIdx === 0 && tutorialStep === 2) tutorialStep = 3;
         addParticles(TURRET_X, TURRET_Y - 20, "#5eead4", 22);
         addFloatingText(TURRET_X + 20, TURRET_Y - 55, `+${w.points} ${w.name}`, "#5eead4");
         const idx = whales.indexOf(w);
@@ -740,6 +753,7 @@
       if (!polarityLinked) {
         polarityLinked = true;
         score += 50;
+        if (currentLevelIdx === 0 && tutorialStep === 2) tutorialStep = 3;
         audio.dock();
         addParticles((a.x + b.x) / 2, (a.y + b.y) / 2, "#5eead4", 18);
         addFloatingText((a.x + b.x) / 2 - 52, (a.y + b.y) / 2 - 22, "BRIDGE COMPLETE! +50", "#5eead4");
@@ -861,9 +875,11 @@
     drawCloud(150, H - 20, 2.0, 0.5);
     drawCloud(280, H - 25, 1.6, 0.4);
 
-    // Floating interactive platforms in the single-screen sky
-    drawFloatingPlatform(W - 250, 210, 170, true, true);
-    drawFloatingPlatform(W * 0.52, H - 155, 140, false, true);
+    // Floating interactive platforms in the single-screen sky (Levels 2 & 3)
+    if (currentLevelIdx > 0) {
+      drawFloatingPlatform(W - 250, 210, 170, true, true);
+      drawFloatingPlatform(W * 0.52, H - 155, 140, false, true);
+    }
 
     // Main wooden & brass sky-dock pier
     ctx.fillStyle = "#4b3621";
@@ -1096,6 +1112,7 @@
       audio.hit();
       winchAngle += 1.4;
       item.pulse = 1;
+      if (currentLevelIdx === 0 && tutorialStep === 1) tutorialStep = 2;
       item.cableStress = Math.min(1, item.cableStress + 0.28 * rheostat);
       addParticles(item.x, item.y, "#5eead4", 12);
 
@@ -1211,12 +1228,14 @@
     } else if (e.code === "KeyW" || e.code === "ArrowUp") {
       if (state === "PLAYING") {
         rheostat = Math.min(1, rheostat + 0.05);
+        if (currentLevelIdx === 0 && tutorialStep === 0) tutorialStep = 1;
         audio.tick();
         syncHud();
       }
     } else if (e.code === "KeyS" || e.code === "ArrowDown") {
       if (state === "PLAYING") {
         rheostat = Math.max(0.3, rheostat - 0.05);
+        if (currentLevelIdx === 0 && tutorialStep === 0) tutorialStep = 1;
         audio.tick();
         syncHud();
       }
