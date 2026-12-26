@@ -13,6 +13,13 @@
   const dockedVal = document.getElementById("dockedVal");
   const spoolsVal = document.getElementById("spoolsVal");
   const resistanceVal = document.getElementById("resistanceVal");
+  const conveyorVal = document.getElementById("conveyorVal");
+  const polarityVal = document.getElementById("polarityVal");
+  const cableVal = document.getElementById("cableVal");
+  const bridgeVal = document.getElementById("bridgeVal");
+  const warningVal = document.getElementById("warningVal");
+  const objectiveBanner = document.getElementById("objectiveBanner");
+  const objectiveVal = document.getElementById("objectiveVal");
   const timeVal = document.getElementById("timeVal");
   const muteBtn = document.getElementById("muteBtn");
   const pauseBtn = document.getElementById("pauseBtn");
@@ -228,7 +235,10 @@
   ];
 
   let lastWarningTime = 0;
+  let activeCollisionMsg = "CLEAR";
   function showCollisionWarning(x, y, msg) {
+    activeCollisionMsg = msg;
+    syncHud();
     const now = performance.now();
     if (now - lastWarningTime > 450) {
       lastWarningTime = now;
@@ -289,6 +299,7 @@
     pauseOverlay.classList.add("hidden");
     gameOverOverlay.classList.add("hidden");
     hud.classList.remove("hidden");
+    objectiveBanner.classList.remove("hidden");
     syncHud();
   }
 
@@ -323,6 +334,32 @@
     dockedVal.textContent = dockedCount;
     spoolsVal.textContent = spools;
     resistanceVal.textContent = `${Math.round(rheostat * 100)}Ω`;
+    conveyorVal.textContent = `${Math.round(smoothConveyorSpeed)} u/s`;
+
+    const polBlocks = interactables.filter((b) => b.type === "polarity");
+    const polA = polBlocks[0] ? (polBlocks[0].polarity > 0 ? "+" : "-") : "+";
+    const polB = polBlocks[1] ? (polBlocks[1].polarity > 0 ? "+" : "-") : "-";
+    polarityVal.textContent = `${polA} / ${polB}`;
+
+    const anySnapped = interactables.some((w) => w.type === "winch" && w.snapped);
+    const anyUnstable = interactables.some((w) => w.type === "winch" && !w.snapped && w.cableStress >= 0.7);
+    cableVal.textContent = anySnapped ? "SNAPPED" : anyUnstable ? "UNSTABLE" : "OK";
+    cableVal.style.color = anySnapped ? "#f43f5e" : anyUnstable ? "#f59e0b" : "#5eead4";
+
+    bridgeVal.textContent = polarityLinked ? "100%" : "0%";
+    bridgeVal.style.color = polarityLinked ? "#5eead4" : "#d9a441";
+
+    warningVal.textContent = activeCollisionMsg;
+    warningVal.style.color = activeCollisionMsg === "CLEAR" ? "#5eead4" : "#f43f5e";
+
+    if (anySnapped) {
+      objectiveVal.textContent = "Select the snapped winch and press [E] to repair the cable!";
+    } else if (!polarityLinked) {
+      objectiveVal.textContent = "Drag opposite-polarity blocks (+ & -) together to build a bridge, or harpoon sky-whales!";
+    } else {
+      objectiveVal.textContent = "Bridge active! Hook & reel sky-whales into the dock before time runs out!";
+    }
+
     timeVal.textContent = Math.ceil(timeLeft);
   }
 
@@ -1020,6 +1057,8 @@
         draggingBlock.x = mouseX;
         draggingBlock.y = mouseY;
         draggingBlock.baseY = mouseY;
+        activeCollisionMsg = "CLEAR";
+        syncHud();
       } else {
         showCollisionWarning(draggingBlock.x, draggingBlock.y, collision);
       }
