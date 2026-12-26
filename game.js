@@ -12,6 +12,7 @@
   const scoreVal = document.getElementById("scoreVal");
   const dockedVal = document.getElementById("dockedVal");
   const spoolsVal = document.getElementById("spoolsVal");
+  const resistanceVal = document.getElementById("resistanceVal");
   const timeVal = document.getElementById("timeVal");
   const muteBtn = document.getElementById("muteBtn");
   const pauseBtn = document.getElementById("pauseBtn");
@@ -280,6 +281,7 @@
     scoreVal.textContent = score;
     dockedVal.textContent = dockedCount;
     spoolsVal.textContent = spools;
+    resistanceVal.textContent = `${Math.round(rheostat * 100)}Ω`;
     timeVal.textContent = Math.ceil(timeLeft);
   }
 
@@ -304,7 +306,7 @@
         c.x += c.speed * dt;
         if (c.x - 120 > W) c.x = -120;
       }
-      conveyorOffset = (conveyorOffset + (40 + rheostat * 110) * dt) % 24;
+      conveyorOffset = (conveyorOffset + (25 + rheostat * 165) * dt) % 24;
       const winchSpeed = harpoon.mode === "TETHERED" && isHolding ? 6.5 : 1.2;
       winchAngle += winchSpeed * dt;
       for (const item of interactables) {
@@ -961,6 +963,18 @@
     } else if (e.code === "KeyE") {
       if (state === "PLAYING") {
         activateSelectedControl();
+      }
+    } else if (e.code === "KeyW" || e.code === "ArrowUp") {
+      if (state === "PLAYING") {
+        rheostat = Math.min(1, rheostat + 0.05);
+        audio.tick();
+        syncHud();
+      }
+    } else if (e.code === "KeyS" || e.code === "ArrowDown") {
+      if (state === "PLAYING") {
+        rheostat = Math.max(0.3, rheostat - 0.05);
+        audio.tick();
+        syncHud();
       }
     } else if (e.code === "KeyP") {
       if (state === "PLAYING" || state === "PAUSED") togglePause();
