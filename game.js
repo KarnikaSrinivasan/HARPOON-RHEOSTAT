@@ -25,6 +25,7 @@
   const startBtn = document.getElementById("startBtn");
   const instructionsBtn = document.getElementById("instructionsBtn");
   const closeInstructionsBtn = document.getElementById("closeInstructionsBtn");
+  const instructionsStartBtn = document.getElementById("instructionsStartBtn");
   const levelSelectBtn = document.getElementById("levelSelectBtn");
   const closeLevelSelectBtn = document.getElementById("closeLevelSelectBtn");
   const startSoundBtn = document.getElementById("startSoundBtn");
@@ -754,6 +755,11 @@
   closeInstructionsBtn.addEventListener("click", () => {
     instructionsOverlay.classList.add("hidden");
     startOverlay.classList.remove("hidden");
+  });
+
+  instructionsStartBtn.addEventListener("click", () => {
+    instructionsOverlay.classList.add("hidden");
+    startGame();
   });
 
   levelSelectBtn.addEventListener("click", () => {

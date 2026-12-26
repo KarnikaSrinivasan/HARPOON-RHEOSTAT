@@ -61,19 +61,82 @@
 
     <!-- Instructions Overlay -->
     <div id="instructionsOverlay" class="overlay hidden">
-      <div class="panel">
+      <div class="panel instructions-panel">
         <div class="badge">DOCK MANUAL</div>
-        <h2>INSTRUCTIONS</h2>
-        <div class="controls-grid">
-          <div class="ctrl-item"><strong>AIM</strong><span>Move Mouse Cursor</span></div>
-          <div class="ctrl-item"><strong>CHARGE &amp; FIRE</strong><span>Hold &amp; Release Click / Space</span></div>
-          <div class="ctrl-item"><strong>REEL IN</strong><span>Hold Click / Space (Watch Tension!)</span></div>
-          <div class="ctrl-item"><strong>RHEOSTAT DIAL</strong><span>Scroll Wheel or A / D</span></div>
-        </div>
+        <h2>HOW TO PLAY HARPOON RHEOSTAT</h2>
         <p class="subtitle">
-          Release tension before the meter hits red, or your line will snap and cost a spool. Dock sky-whales before the shift timer runs out!
+          Aim your brass harpoon turret from Cloud Dock 7, hook passing sky-whales, and balance line tension to reel them safely onto the dock before the shift timer expires.
         </p>
-        <button id="closeInstructionsBtn" class="primary-btn">BACK TO DOCK</button>
+
+        <div class="mechanics-grid">
+          <div class="mech-card">
+            <strong>RHEOSTAT RESISTANCE</strong>
+            <p>Adjusts launch power and reel-in torque. Higher resistance reels faster but builds line tension—release before red to avoid snapping a spool.</p>
+          </div>
+          <div class="mech-card">
+            <strong>CONVEYOR SPEED</strong>
+            <p>Dock conveyors carry harvested cargo to the Aether Core. Higher rheostat output accelerates conveyor speed for faster scoring.</p>
+          </div>
+          <div class="mech-card">
+            <strong>POLARITY BLOCKS</strong>
+            <p>Charged sky-barriers marked <code>+</code> or <code>-</code> that attract or deflect your harpoon based on current polarity.</p>
+          </div>
+          <div class="mech-card">
+            <strong>BRIDGES</strong>
+            <p>Extendable cloud-dock bridges link outer piers to the main dock. Keep bridges active to guide heavy whales safely home.</p>
+          </div>
+        </div>
+
+        <div class="controls-visual-grid">
+          <div class="ctrl-vis-item">
+            <div class="vis-demo">
+              <span class="mouse-icon">🖱️</span>
+              <span class="vis-arrow">↗</span>
+            </div>
+            <div>
+              <strong>AIM TURRET</strong>
+              <span>Move Mouse Cursor</span>
+            </div>
+          </div>
+          <div class="ctrl-vis-item">
+            <div class="vis-demo">
+              <span class="keycap">SPACE</span>
+              <span class="vis-or">/</span>
+              <span class="mouse-icon">L-CLICK</span>
+            </div>
+            <div>
+              <strong>CHARGE, FIRE &amp; REEL</strong>
+              <span>Hold &amp; Release to Fire; Hold to Reel</span>
+            </div>
+          </div>
+          <div class="ctrl-vis-item">
+            <div class="vis-demo">
+              <span class="keycap">A</span>
+              <span class="keycap">D</span>
+              <span class="vis-or">/</span>
+              <span class="mouse-icon">WHEEL</span>
+            </div>
+            <div>
+              <strong>RHEOSTAT DIAL</strong>
+              <span>Adjust Resistance &amp; Conveyor Speed</span>
+            </div>
+          </div>
+          <div class="ctrl-vis-item">
+            <div class="vis-demo">
+              <span class="keycap">P</span>
+              <span class="keycap">M</span>
+            </div>
+            <div>
+              <strong>PAUSE &amp; SOUND</strong>
+              <span>P to Pause • M to Mute SFX</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="menu-row">
+          <button id="closeInstructionsBtn" class="secondary-btn">BACK</button>
+          <button id="instructionsStartBtn" class="primary-btn">START GAME</button>
+        </div>
       </div>
     </div>
 

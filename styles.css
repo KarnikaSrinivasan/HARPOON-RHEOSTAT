@@ -346,3 +346,103 @@ h2 {
   font-size: 12px;
   color: #cbd5e1;
 }
+
+.instructions-panel {
+  max-width: 720px;
+  padding: 24px 28px;
+}
+
+.mechanics-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 14px;
+  text-align: left;
+}
+
+.mech-card {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(217, 164, 65, 0.3);
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+
+.mech-card strong {
+  display: block;
+  font-size: 11px;
+  letter-spacing: 1px;
+  color: var(--cyan-glow);
+  margin-bottom: 4px;
+}
+
+.mech-card p {
+  font-size: 12px;
+  line-height: 1.4;
+  color: #d0dce8;
+}
+
+.mech-card code {
+  background: rgba(255, 255, 255, 0.12);
+  padding: 1px 5px;
+  border-radius: 4px;
+  color: var(--brass);
+  font-weight: 700;
+}
+
+.controls-visual-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 18px;
+  text-align: left;
+}
+
+.ctrl-vis-item {
+  background: rgba(12, 24, 40, 0.75);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 8px;
+  padding: 9px 12px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.ctrl-vis-item strong {
+  display: block;
+  font-size: 11px;
+  letter-spacing: 0.8px;
+  color: var(--brass);
+}
+
+.ctrl-vis-item span {
+  font-size: 11px;
+  color: #cbd5e1;
+}
+
+.vis-demo {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 96px;
+  justify-content: center;
+}
+
+.keycap,
+.mouse-icon {
+  display: inline-block;
+  padding: 3px 7px;
+  border-radius: 5px;
+  background: #1e293b;
+  border: 1px solid rgba(217, 164, 65, 0.55);
+  box-shadow: 0 2px 0 #0f172a;
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--ivory);
+}
+
+.vis-or,
+.vis-arrow {
+  font-size: 11px;
+  color: var(--cyan-glow);
+  font-weight: 700;
+}
