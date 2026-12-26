@@ -24,6 +24,7 @@
   const muteBtn = document.getElementById("muteBtn");
   const pauseBtn = document.getElementById("pauseBtn");
   const hudRestartBtn = document.getElementById("hudRestartBtn");
+  const hudMenuBtn = document.getElementById("hudMenuBtn");
 
   const startOverlay = document.getElementById("startOverlay");
   const instructionsOverlay = document.getElementById("instructionsOverlay");
@@ -1479,6 +1480,13 @@
 
   pauseBtn.addEventListener("click", togglePause);
   hudRestartBtn.addEventListener("click", startGame);
+  hudMenuBtn.addEventListener("click", () => {
+    hideAllOverlays();
+    hud.classList.add("hidden");
+    objectiveBanner.classList.add("hidden");
+    state = "START";
+    startOverlay.classList.remove("hidden");
+  });
   startBtn.addEventListener("click", startGame);
   resumeBtn.addEventListener("click", togglePause);
   restartFromPauseBtn.addEventListener("click", startGame);
