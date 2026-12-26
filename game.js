@@ -36,6 +36,7 @@
   const nextLevelBtn = document.getElementById("nextLevelBtn");
   const victoryRestartBtn = document.getElementById("victoryRestartBtn");
   const victoryMenuBtn = document.getElementById("victoryMenuBtn");
+  const victoryLevelSelectBtn = document.getElementById("victoryLevelSelectBtn");
 
   const startBtn = document.getElementById("startBtn");
   const instructionsBtn = document.getElementById("instructionsBtn");
@@ -1437,6 +1438,14 @@
     objectiveBanner.classList.add("hidden");
     state = "START";
     startOverlay.classList.remove("hidden");
+  });
+
+  victoryLevelSelectBtn.addEventListener("click", () => {
+    victoryOverlay.classList.add("hidden");
+    hud.classList.add("hidden");
+    objectiveBanner.classList.add("hidden");
+    state = "START";
+    levelSelectOverlay.classList.remove("hidden");
   });
 
   // Initial background render
