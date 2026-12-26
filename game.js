@@ -258,14 +258,19 @@
 
   let lastWarningTime = 0;
   let activeCollisionMsg = "CLEAR";
+  let collisionCount = 0;
   function showCollisionWarning(x, y, msg) {
     activeCollisionMsg = msg;
     syncHud();
     const now = performance.now();
     if (now - lastWarningTime > 450) {
       lastWarningTime = now;
+      collisionCount += 1;
       audio.snap();
-      addFloatingText(x - 45, y - 28, msg, "#f43f5e");
+      addFloatingText(x - 45, y - 28, `${msg} (${collisionCount}/5)`, "#f43f5e");
+      if (collisionCount >= 5 && state === "PLAYING") {
+        endGame("COLLISION");
+      }
     }
   }
 
@@ -322,6 +327,8 @@
     tutorialMode = currentLevelIdx === 0;
     completedBridges = [false, false];
     polarityLinked = false;
+    collisionCount = 0;
+    activeCollisionMsg = "CLEAR";
     resetHarpoon();
     initClouds();
 
@@ -354,12 +361,24 @@
   function endGame(reason) {
     state = "GAMEOVER";
     isHolding = false;
+    draggingBlock = null;
     if (score > bestScore) {
       bestScore = score;
       localStorage.setItem("harpoon_rheostat_best", String(bestScore));
     }
-    endReasonBadge.textContent = reason === "SPOOLS" ? "ALL SPOOLS SNAPPED" : "SHIFT COMPLETE";
-    endTitle.textContent = reason === "SPOOLS" ? "LINE LOST" : "DOCK LOG";
+    if (reason === "SPOOLS") {
+      endReasonBadge.textContent = "ALL SPOOLS SNAPPED";
+      endTitle.textContent = "LINE LOST";
+    } else if (reason === "COLLISION") {
+      endReasonBadge.textContent = "CRITICAL COLLISION FAILURE";
+      endTitle.textContent = "DOCK DAMAGED";
+    } else if (reason === "CABLES") {
+      endReasonBadge.textContent = "ALL WINCH CABLES SNAPPED";
+      endTitle.textContent = "WINCH FAILURE";
+    } else {
+      endReasonBadge.textContent = "SHIFT TIME EXPIRED";
+      endTitle.textContent = "SHIFT FAILED";
+    }
     finalScoreEl.textContent = score;
     finalDockedEl.textContent = dockedCount;
     bestScoreEl.textContent = bestScore;
@@ -479,6 +498,11 @@
             audio.snap();
             addParticles(item.x, item.y, "#f43f5e", 16);
             addFloatingText(item.x - 36, item.y - 26, "CABLE SNAPPED!", "#f43f5e");
+            const activeWinches = getActiveInteractables().filter((w) => w.type === "winch");
+            if (activeWinches.length > 0 && activeWinches.every((w) => w.snapped)) {
+              endGame("CABLES");
+              return;
+            }
           }
         }
       }
