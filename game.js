@@ -141,6 +141,7 @@
   let spawnTimer = 0;
   let lastTime = 0;
   let conveyorOffset = 0;
+  let smoothConveyorSpeed = 25 + 0.7 * 165;
   let winchAngle = 0;
   let selectedControlIdx = 0;
 
@@ -306,7 +307,9 @@
         c.x += c.speed * dt;
         if (c.x - 120 > W) c.x = -120;
       }
-      conveyorOffset = (conveyorOffset + (25 + rheostat * 165) * dt) % 24;
+      const targetConveyorSpeed = 25 + rheostat * 165;
+      smoothConveyorSpeed += (targetConveyorSpeed - smoothConveyorSpeed) * Math.min(1, dt * 6);
+      conveyorOffset = (conveyorOffset + smoothConveyorSpeed * dt) % 24;
       const winchSpeed = harpoon.mode === "TETHERED" && isHolding ? 6.5 : 1.2;
       winchAngle += winchSpeed * dt;
       for (const item of interactables) {
@@ -539,6 +542,11 @@
       ctx.lineTo(cx + 5, y + 11);
       ctx.stroke();
     }
+
+    // Speed indicator beside conveyor lane
+    ctx.fillStyle = "#5eead4";
+    ctx.font = "bold 10px Segoe UI";
+    ctx.fillText(`${Math.round(smoothConveyorSpeed)} u/s`, x + width + 8, y + 11);
     ctx.restore();
   }
 
@@ -876,12 +884,21 @@
       item.pulse = 1;
       addParticles(item.x, item.y, "#5eead4", 12);
 
-      // Move linked movable block along its vertical cable track
+      // Move linked movable block along its vertical cable track with solid collision checks
       const linkedBlock = interactables.find((b) => b.id === item.linkedId);
       if (linkedBlock) {
-        linkedBlock.y += 38 * linkedBlock.offsetDir;
-        if (Math.abs(linkedBlock.y - linkedBlock.baseY) > 65) {
+        const nextY = linkedBlock.y + 38 * linkedBlock.offsetDir;
+        const hitsWall = nextY < 60 || nextY > H - 140;
+        const hitsOtherBlock = interactables.some(
+          (other) =>
+            other.id !== linkedBlock.id &&
+            Math.hypot(other.x - linkedBlock.x, other.y - nextY) < other.r + linkedBlock.r + 6
+        );
+
+        if (hitsWall || hitsOtherBlock || Math.abs(nextY - linkedBlock.baseY) > 65) {
           linkedBlock.offsetDir *= -1;
+        } else {
+          linkedBlock.y = nextY;
         }
       }
 
