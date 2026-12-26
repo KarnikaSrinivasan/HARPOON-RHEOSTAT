@@ -139,6 +139,8 @@
   let floatingTexts = [];
   let spawnTimer = 0;
   let lastTime = 0;
+  let conveyorOffset = 0;
+  let winchAngle = 0;
 
   function initClouds() {
     clouds = [];
@@ -286,12 +288,15 @@
   }
 
   function update(dt) {
-    // Animate clouds on all non-paused screens (including Start screen)
+    // Animate clouds, conveyors, and winches on all non-paused screens
     if (state !== "PAUSED") {
       for (const c of clouds) {
         c.x += c.speed * dt;
         if (c.x - 120 > W) c.x = -120;
       }
+      conveyorOffset = (conveyorOffset + (40 + rheostat * 110) * dt) % 24;
+      const winchSpeed = harpoon.mode === "TETHERED" && isHolding ? 6.5 : 1.2;
+      winchAngle += winchSpeed * dt;
     }
 
     if (state !== "PLAYING") return;
@@ -498,31 +503,127 @@
     ctx.restore();
   }
 
-  function drawDock() {
-    // Cloud bank beneath dock
-    drawCloud(50, H - 30, 1.8, 0.55);
-    drawCloud(150, H - 20, 2.0, 0.6);
-    drawCloud(280, H - 25, 1.6, 0.45);
+  function drawConveyorLane(x, y, width) {
+    ctx.save();
+    // Interactive lane housing
+    ctx.fillStyle = "#1e293b";
+    ctx.strokeStyle = "#5eead4";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(x, y, width, 14, 6);
+    ctx.fill();
+    ctx.stroke();
 
-    // Wooden & brass sky-dock pier
+    // Animated directional chevrons
+    ctx.strokeStyle = "rgba(94, 234, 212, 0.85)";
+    ctx.lineWidth = 2;
+    for (let cx = x + 10 + (conveyorOffset % 24); cx < x + width - 10; cx += 24) {
+      ctx.beginPath();
+      ctx.moveTo(cx + 5, y + 3);
+      ctx.lineTo(cx, y + 7);
+      ctx.lineTo(cx + 5, y + 11);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawWinchMachine(x, y, radius) {
+    ctx.save();
+    ctx.translate(x, y);
+
+    // Winch drum
+    ctx.fillStyle = "#334155";
+    ctx.strokeStyle = "#d9a441";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(0, 0, radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Rotating spokes
+    ctx.rotate(winchAngle);
+    ctx.strokeStyle = "#f6f1e7";
+    ctx.lineWidth = 2;
+    for (let i = 0; i < 4; i++) {
+      ctx.rotate(Math.PI / 2);
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(radius - 3, 0);
+      ctx.stroke();
+    }
+
+    // Center hub
+    ctx.fillStyle = "#d9a441";
+    ctx.beginPath();
+    ctx.arc(0, 0, 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawFloatingPlatform(x, y, width, hasConveyor = false, hasWinch = false) {
+    ctx.save();
+    // Soft decorative cloud cushion under platform
+    drawCloud(x + 20, y + 26, 0.9, 0.35);
+    drawCloud(x + width - 50, y + 26, 0.85, 0.35);
+
+    // Interactive platform deck
     ctx.fillStyle = "#4b3621";
-    ctx.fillRect(0, DOCK_Y, 260, 24);
+    ctx.strokeStyle = "#d9a441";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(x, y, width, 20, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    // Top trim
     ctx.fillStyle = "#6e4e2e";
-    ctx.fillRect(0, DOCK_Y, 260, 8);
+    ctx.fillRect(x + 3, y + 2, width - 6, 6);
+
+    if (hasConveyor) {
+      drawConveyorLane(x + 14, y - 14, width - 28);
+    }
+    if (hasWinch) {
+      drawWinchMachine(x + width - 22, y - 14, 14);
+    }
+    ctx.restore();
+  }
+
+  function drawDock() {
+    // Decorative cloud bank beneath main dock
+    drawCloud(50, H - 30, 1.8, 0.45);
+    drawCloud(150, H - 20, 2.0, 0.5);
+    drawCloud(280, H - 25, 1.6, 0.4);
+
+    // Floating interactive platforms in the single-screen sky
+    drawFloatingPlatform(W - 250, 210, 170, true, true);
+    drawFloatingPlatform(W * 0.52, H - 155, 140, false, true);
+
+    // Main wooden & brass sky-dock pier
+    ctx.fillStyle = "#4b3621";
+    ctx.strokeStyle = "#d9a441";
+    ctx.lineWidth = 2;
+    ctx.fillRect(0, DOCK_Y, 290, 26);
+    ctx.strokeRect(0, DOCK_Y, 290, 26);
+    ctx.fillStyle = "#6e4e2e";
+    ctx.fillRect(0, DOCK_Y + 2, 288, 8);
 
     // Support struts
     ctx.fillStyle = "#362516";
-    ctx.fillRect(45, DOCK_Y + 24, 16, 80);
-    ctx.fillRect(195, DOCK_Y + 24, 16, 80);
+    ctx.fillRect(45, DOCK_Y + 26, 16, 80);
+    ctx.fillRect(215, DOCK_Y + 26, 16, 80);
 
-    // Brass bollard / dock lantern
+    // Main dock conveyor lane & winch machine
+    drawConveyorLane(16, DOCK_Y - 14, 110);
+    drawWinchMachine(206, DOCK_Y - 16, 16);
+
+    // Brass bollard / dock lantern (interactive dock target)
     ctx.fillStyle = "#d9a441";
     ctx.beginPath();
-    ctx.arc(235, DOCK_Y - 10, 8, 0, Math.PI * 2);
+    ctx.arc(262, DOCK_Y - 10, 8, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = "rgba(94, 234, 212, 0.5)";
+    ctx.fillStyle = "rgba(94, 234, 212, 0.55)";
     ctx.beginPath();
-    ctx.arc(235, DOCK_Y - 10, 16, 0, Math.PI * 2);
+    ctx.arc(262, DOCK_Y - 10, 16, 0, Math.PI * 2);
     ctx.fill();
 
     // Turret base
