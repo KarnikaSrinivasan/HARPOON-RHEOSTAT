@@ -141,6 +141,16 @@
   let lastTime = 0;
   let conveyorOffset = 0;
   let winchAngle = 0;
+  let selectedControlIdx = 0;
+
+  // Selectable interactive controls (winches & polarity blocks)
+  const interactables = [
+    { id: "main-winch", type: "winch", label: "Main Dock Winch", x: 206, y: DOCK_Y - 16, r: 22 },
+    { id: "mid-winch", type: "winch", label: "Mid-Sky Winch", x: W * 0.52 + 118, y: H - 169, r: 20 },
+    { id: "relay-winch", type: "winch", label: "Relay Pier Winch", x: W - 250 + 148, y: 196, r: 20 },
+    { id: "pol-1", type: "polarity", label: "Polarity Block A", x: 470, y: 245, r: 22, polarity: 1 },
+    { id: "pol-2", type: "polarity", label: "Polarity Block B", x: 740, y: 315, r: 22, polarity: -1 }
+  ];
 
   function initClouds() {
     clouds = [];
@@ -560,6 +570,40 @@
     ctx.restore();
   }
 
+  function drawInteractableHighlights() {
+    interactables.forEach((item, idx) => {
+      const isSelected = idx === selectedControlIdx;
+      ctx.save();
+      if (item.type === "polarity") {
+        // Polarity block
+        ctx.fillStyle = item.polarity > 0 ? "rgba(94, 234, 212, 0.22)" : "rgba(244, 63, 94, 0.22)";
+        ctx.strokeStyle = item.polarity > 0 ? "#5eead4" : "#f43f5e";
+        ctx.lineWidth = isSelected ? 3 : 2;
+        ctx.beginPath();
+        ctx.roundRect(item.x - 18, item.y - 18, 36, 36, 7);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = "#f6f1e7";
+        ctx.font = "bold 18px Segoe UI";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(item.polarity > 0 ? "+" : "-", item.x, item.y + 1);
+      }
+
+      if (isSelected && state === "PLAYING") {
+        ctx.strokeStyle = "#f59e0b";
+        ctx.lineWidth = 2.5;
+        ctx.setLineDash([5, 4]);
+        ctx.beginPath();
+        ctx.arc(item.x, item.y, item.r + 6, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      ctx.restore();
+    });
+  }
+
   function drawFloatingPlatform(x, y, width, hasConveyor = false, hasWinch = false) {
     ctx.save();
     // Soft decorative cloud cushion under platform
@@ -745,6 +789,7 @@
     }
 
     drawDock();
+    drawInteractableHighlights();
     drawRheostatGauge();
 
     // Particles
@@ -782,9 +827,54 @@
     mouseY = ((e.clientY - rect.top) / rect.height) * H;
   });
 
-  canvas.addEventListener("mousedown", () => {
+  function activateSelectedControl() {
+    const item = interactables[selectedControlIdx];
+    if (!item) return;
+    if (item.type === "polarity") {
+      item.polarity *= -1;
+      audio.tick();
+      addParticles(item.x, item.y, item.polarity > 0 ? "#5eead4" : "#f43f5e", 10);
+      addFloatingText(item.x - 24, item.y - 26, `POLARITY ${item.polarity > 0 ? "+" : "-"}`, "#f6f1e7");
+    } else if (item.type === "winch") {
+      audio.hit();
+      winchAngle += 1.4;
+      if (harpoon.mode === "TETHERED" && harpoon.target) {
+        const w = harpoon.target;
+        const toDockX = TURRET_X - w.x;
+        const toDockY = TURRET_Y - w.y;
+        const d = Math.hypot(toDockX, toDockY) || 1;
+        w.x += (toDockX / d) * 42;
+        w.y += (toDockY / d) * 42;
+        harpoon.tension = Math.max(0.05, harpoon.tension - 0.12);
+        addFloatingText(item.x - 20, item.y - 24, "WINCH SURGE!", "#5eead4");
+      } else {
+        rheostat = Math.min(1, rheostat + 0.1);
+        addFloatingText(item.x - 20, item.y - 24, "WINCH READY", "#d9a441");
+      }
+    }
+  }
+
+  canvas.addEventListener("mousedown", (e) => {
     if (state !== "PLAYING") return;
     audio.init();
+    const rect = canvas.getBoundingClientRect();
+    const cx = ((e.clientX - rect.left) / rect.width) * W;
+    const cy = ((e.clientY - rect.top) / rect.height) * H;
+
+    // Check if player clicked a selectable machine or polarity block
+    for (let i = 0; i < interactables.length; i++) {
+      const item = interactables[i];
+      if (Math.hypot(cx - item.x, cy - item.y) <= item.r + 6) {
+        selectedControlIdx = i;
+        if (item.type === "polarity") {
+          activateSelectedControl();
+        } else {
+          audio.tick();
+        }
+        return;
+      }
+    }
+
     isHolding = true;
   });
 
@@ -809,29 +899,28 @@
 
   window.addEventListener("keydown", (e) => {
     if (e.code === "Space") {
-      if (state === "PLAYING") {
+      if (state === "PLAYING" || state === "PAUSED") {
         e.preventDefault();
-        audio.init();
-        isHolding = true;
+        togglePause();
       }
     } else if (e.code === "KeyA" || e.code === "ArrowLeft") {
-      rheostat = Math.max(0.3, rheostat - 0.06);
+      if (state === "PLAYING") {
+        selectedControlIdx = (selectedControlIdx - 1 + interactables.length) % interactables.length;
+        audio.tick();
+      }
     } else if (e.code === "KeyD" || e.code === "ArrowRight") {
-      rheostat = Math.min(1, rheostat + 0.06);
+      if (state === "PLAYING") {
+        selectedControlIdx = (selectedControlIdx + 1) % interactables.length;
+        audio.tick();
+      }
+    } else if (e.code === "KeyE") {
+      if (state === "PLAYING") {
+        activateSelectedControl();
+      }
     } else if (e.code === "KeyP") {
       if (state === "PLAYING" || state === "PAUSED") togglePause();
     } else if (e.code === "KeyM") {
-      audio.muted = !audio.muted;
-      muteBtn.textContent = audio.muted ? "SFX: OFF" : "SFX: ON";
-    }
-  });
-
-  window.addEventListener("keyup", (e) => {
-    if (e.code === "Space" && state === "PLAYING") {
-      if (isHolding && harpoon.mode === "IDLE") {
-        fireHarpoon();
-      }
-      isHolding = false;
+      toggleMute();
     }
   });
 
