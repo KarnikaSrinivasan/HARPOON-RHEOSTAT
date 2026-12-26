@@ -133,6 +133,7 @@
 
   // Rheostat dial (0.3 to 1.0) controls base launch power & reel torque
   let rheostat = 0.7;
+  let lane2Rheostat = 0.7;
   let charge = 0; // 0..1 while holding to fire
 
   // Harpoon state
@@ -156,6 +157,8 @@
   let lastTime = 0;
   let conveyorOffset = 0;
   let smoothConveyorSpeed = 25 + 0.7 * 165;
+  let conveyorOffset2 = 0;
+  let smoothConveyorSpeed2 = 25 + 0.7 * 165;
   let winchAngle = 0;
   let selectedControlIdx = 0;
   let draggingBlock = null;
@@ -359,8 +362,14 @@
     scoreVal.textContent = score;
     dockedVal.textContent = dockedCount;
     spoolsVal.textContent = spools;
-    resistanceVal.textContent = `${Math.round(rheostat * 100)}Ω`;
-    conveyorVal.textContent = `${Math.round(smoothConveyorSpeed)} u/s`;
+    resistanceVal.textContent =
+      currentLevelIdx > 0
+        ? `L1:${Math.round(rheostat * 100)}Ω L2:${Math.round(lane2Rheostat * 100)}Ω`
+        : `${Math.round(rheostat * 100)}Ω`;
+    conveyorVal.textContent =
+      currentLevelIdx > 0
+        ? `L1:${Math.round(smoothConveyorSpeed)} L2:${Math.round(smoothConveyorSpeed2)}`
+        : `${Math.round(smoothConveyorSpeed)} u/s`;
 
     const polBlocks = interactables.filter((b) => b.type === "polarity");
     const polA = polBlocks[0] ? (polBlocks[0].polarity > 0 ? "+" : "-") : "+";
@@ -420,9 +429,13 @@
         c.x += c.speed * dt;
         if (c.x - 120 > W) c.x = -120;
       }
-      const targetConveyorSpeed = 25 + rheostat * 165;
+    const targetConveyorSpeed = 25 + rheostat * 165;
       smoothConveyorSpeed += (targetConveyorSpeed - smoothConveyorSpeed) * Math.min(1, dt * 6);
       conveyorOffset = (conveyorOffset + smoothConveyorSpeed * dt) % 24;
+
+      const targetConveyorSpeed2 = 25 + lane2Rheostat * 165;
+      smoothConveyorSpeed2 += (targetConveyorSpeed2 - smoothConveyorSpeed2) * Math.min(1, dt * 6);
+      conveyorOffset2 = (conveyorOffset2 + smoothConveyorSpeed2 * dt) % 24;
       const winchSpeed = harpoon.mode === "TETHERED" && isHolding ? 6.5 : 1.2;
       winchAngle += winchSpeed * dt;
       for (const item of interactables) {
@@ -647,7 +660,7 @@
     ctx.restore();
   }
 
-  function drawConveyorLane(x, y, width) {
+  function drawConveyorLane(x, y, width, offset = conveyorOffset, speed = smoothConveyorSpeed, label = "L1") {
     ctx.save();
     // Interactive lane housing
     ctx.fillStyle = "#1e293b";
@@ -661,7 +674,7 @@
     // Animated directional chevrons
     ctx.strokeStyle = "rgba(94, 234, 212, 0.85)";
     ctx.lineWidth = 2;
-    for (let cx = x + 10 + (conveyorOffset % 24); cx < x + width - 10; cx += 24) {
+    for (let cx = x + 10 + (offset % 24); cx < x + width - 10; cx += 24) {
       ctx.beginPath();
       ctx.moveTo(cx + 5, y + 3);
       ctx.lineTo(cx, y + 7);
@@ -669,10 +682,10 @@
       ctx.stroke();
     }
 
-    // Speed indicator beside conveyor lane
+    // Separate speed indicator & lane status beside conveyor lane
     ctx.fillStyle = "#5eead4";
     ctx.font = "bold 10px Segoe UI";
-    ctx.fillText(`${Math.round(smoothConveyorSpeed)} u/s`, x + width + 8, y + 11);
+    ctx.fillText(`${label}: ${Math.round(speed)} u/s`, x + width + 8, y + 11);
     ctx.restore();
   }
 
@@ -906,7 +919,7 @@
     ctx.fillRect(x + 3, y + 2, width - 6, 6);
 
     if (hasConveyor) {
-      drawConveyorLane(x + 14, y - 14, width - 28);
+      drawConveyorLane(x + 14, y - 14, width - 28, conveyorOffset2, smoothConveyorSpeed2, "L2");
     }
     if (hasWinch) {
       drawWinchMachine(x + width - 22, y - 14, 14);
@@ -1272,6 +1285,18 @@
     } else if (e.code === "KeyE") {
       if (state === "PLAYING") {
         activateSelectedControl();
+      }
+    } else if (e.code === "KeyQ") {
+      if (state === "PLAYING" && currentLevelIdx > 0) {
+        lane2Rheostat = Math.min(1, lane2Rheostat + 0.05);
+        audio.tick();
+        syncHud();
+      }
+    } else if (e.code === "KeyZ") {
+      if (state === "PLAYING" && currentLevelIdx > 0) {
+        lane2Rheostat = Math.max(0.3, lane2Rheostat - 0.05);
+        audio.tick();
+        syncHud();
       }
     } else if (e.code === "KeyW" || e.code === "ArrowUp") {
       if (state === "PLAYING") {
