@@ -258,3 +258,91 @@ h2 {
 .secondary-btn:hover {
   background: rgba(217, 164, 65, 0.15);
 }
+
+.start-overlay {
+  background: rgba(8, 16, 29, 0.42);
+  backdrop-filter: blur(2px);
+}
+
+.start-panel {
+  max-width: 500px;
+}
+
+.selected-level-pill {
+  display: inline-block;
+  margin-bottom: 16px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(217, 164, 65, 0.35);
+  font-size: 12px;
+  color: #d0dce8;
+}
+
+.selected-level-pill strong {
+  color: var(--cyan-glow);
+}
+
+.menu-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.menu-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.menu-row .secondary-btn,
+.menu-actions > .secondary-btn {
+  margin-top: 0;
+}
+
+.level-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 16px 0 18px;
+}
+
+.level-card {
+  width: 100%;
+  text-align: left;
+  padding: 12px 16px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(217, 164, 65, 0.35);
+  color: var(--ivory);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
+}
+
+.level-card:hover {
+  background: rgba(217, 164, 65, 0.15);
+  transform: translateY(-1px);
+}
+
+.level-card.active {
+  background: rgba(94, 234, 212, 0.12);
+  border-color: var(--cyan-glow);
+}
+
+.level-title {
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--brass);
+}
+
+.level-card.active .level-title {
+  color: var(--cyan-glow);
+}
+
+.level-meta {
+  font-size: 12px;
+  color: #cbd5e1;
+}

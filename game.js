@@ -17,10 +17,19 @@
   const pauseBtn = document.getElementById("pauseBtn");
 
   const startOverlay = document.getElementById("startOverlay");
+  const instructionsOverlay = document.getElementById("instructionsOverlay");
+  const levelSelectOverlay = document.getElementById("levelSelectOverlay");
   const pauseOverlay = document.getElementById("pauseOverlay");
   const gameOverOverlay = document.getElementById("gameOverOverlay");
 
   const startBtn = document.getElementById("startBtn");
+  const instructionsBtn = document.getElementById("instructionsBtn");
+  const closeInstructionsBtn = document.getElementById("closeInstructionsBtn");
+  const levelSelectBtn = document.getElementById("levelSelectBtn");
+  const closeLevelSelectBtn = document.getElementById("closeLevelSelectBtn");
+  const startSoundBtn = document.getElementById("startSoundBtn");
+  const selectedLevelLabel = document.getElementById("selectedLevelLabel");
+  const levelCards = document.querySelectorAll(".level-card");
   const resumeBtn = document.getElementById("resumeBtn");
   const restartFromPauseBtn = document.getElementById("restartFromPauseBtn");
   const restartBtn = document.getElementById("restartBtn");
@@ -85,14 +94,20 @@
   const TURRET_X = DOCK_X + 26;
   const TURRET_Y = DOCK_Y - 22;
   const GRAVITY = 420;
-  const SHIFT_DURATION = 90;
+
+  const LEVELS = [
+    { name: "1. Calm Cumulus", duration: 90, spools: 3, speedMult: 1.0, pullMult: 1.0 },
+    { name: "2. Tradewind Pier", duration: 75, spools: 3, speedMult: 1.25, pullMult: 1.15 },
+    { name: "3. Stormfront Spire", duration: 60, spools: 2, speedMult: 1.45, pullMult: 1.3 }
+  ];
+  let currentLevelIdx = 0;
 
   // Game state
   let state = "START"; // START | PLAYING | PAUSED | GAMEOVER
   let score = 0;
   let dockedCount = 0;
-  let spools = 3;
-  let timeLeft = SHIFT_DURATION;
+  let spools = LEVELS[0].spools;
+  let timeLeft = LEVELS[0].duration;
   let bestScore = Number(localStorage.getItem("harpoon_rheostat_best") || 0);
 
   let mouseX = W * 0.55;
@@ -151,12 +166,14 @@
     const x = fromLeft ? -70 : W + 70;
     const dir = fromLeft ? 1 : -1;
 
+    const lvl = LEVELS[currentLevelIdx];
     whales.push({
       ...kind,
+      pull: kind.pull * lvl.pullMult,
       x,
       y,
       baseY: y,
-      vx: dir * (kind.speed + Math.random() * 25),
+      vx: dir * (kind.speed + Math.random() * 25) * lvl.speedMult,
       dir,
       bobPhase: Math.random() * Math.PI * 2,
       tethered: false
@@ -197,10 +214,11 @@
 
   function startGame() {
     audio.init();
+    const lvl = LEVELS[currentLevelIdx];
     score = 0;
     dockedCount = 0;
-    spools = 3;
-    timeLeft = SHIFT_DURATION;
+    spools = lvl.spools;
+    timeLeft = lvl.duration;
     rheostat = 0.7;
     whales = [];
     particles = [];
@@ -267,6 +285,14 @@
   }
 
   function update(dt) {
+    // Animate clouds on all non-paused screens (including Start screen)
+    if (state !== "PAUSED") {
+      for (const c of clouds) {
+        c.x += c.speed * dt;
+        if (c.x - 120 > W) c.x = -120;
+      }
+    }
+
     if (state !== "PLAYING") return;
 
     timeLeft -= dt;
@@ -283,12 +309,6 @@
     aimAngle = Math.atan2(dy, dx);
     if (aimAngle > -0.08) aimAngle = -0.08;
     if (aimAngle < -Math.PI + 0.15) aimAngle = -Math.PI + 0.15;
-
-    // Clouds drift
-    for (const c of clouds) {
-      c.x += c.speed * dt;
-      if (c.x - 120 > W) c.x = -120;
-    }
 
     // Spawn whales
     spawnTimer -= dt;
@@ -713,9 +733,48 @@
     }
   });
 
-  muteBtn.addEventListener("click", () => {
+  function toggleMute() {
     audio.muted = !audio.muted;
     muteBtn.textContent = audio.muted ? "SFX: OFF" : "SFX: ON";
+    startSoundBtn.textContent = audio.muted ? "SOUND: OFF" : "SOUND: ON";
+  }
+
+  muteBtn.addEventListener("click", toggleMute);
+  startSoundBtn.addEventListener("click", () => {
+    audio.init();
+    toggleMute();
+    audio.tick();
+  });
+
+  instructionsBtn.addEventListener("click", () => {
+    startOverlay.classList.add("hidden");
+    instructionsOverlay.classList.remove("hidden");
+  });
+
+  closeInstructionsBtn.addEventListener("click", () => {
+    instructionsOverlay.classList.add("hidden");
+    startOverlay.classList.remove("hidden");
+  });
+
+  levelSelectBtn.addEventListener("click", () => {
+    startOverlay.classList.add("hidden");
+    levelSelectOverlay.classList.remove("hidden");
+  });
+
+  closeLevelSelectBtn.addEventListener("click", () => {
+    levelSelectOverlay.classList.add("hidden");
+    startOverlay.classList.remove("hidden");
+  });
+
+  levelCards.forEach((card) => {
+    card.addEventListener("click", () => {
+      currentLevelIdx = Number(card.dataset.level);
+      levelCards.forEach((c) => c.classList.remove("active"));
+      card.classList.add("active");
+      selectedLevelLabel.textContent = LEVELS[currentLevelIdx].name;
+      levelSelectOverlay.classList.add("hidden");
+      startOverlay.classList.remove("hidden");
+    });
   });
 
   pauseBtn.addEventListener("click", togglePause);

@@ -38,21 +38,65 @@
     </div>
 
     <!-- Start Overlay -->
-    <div id="startOverlay" class="overlay">
-      <div class="panel">
-        <div class="badge">SKY-WHALE CLOUD DOCK</div>
+    <div id="startOverlay" class="overlay start-overlay">
+      <div class="panel start-panel">
+        <div class="badge">SKY-WHALE CLOUD DOCK 7</div>
         <h1>HARPOON RHEOSTAT</h1>
         <p class="subtitle">
-          Command the brass harpoon turret on Cloud Dock 7. Hook passing sky-whales and
-          aether-pods, then modulate your rheostat tension to reel them safely into the dock.
+          Command the brass harpoon turret. Hook passing sky-whales and modulate your rheostat tension to reel them safely into the dock.
         </p>
+        <div class="selected-level-pill">
+          Selected Shift: <strong id="selectedLevelLabel">1. Calm Cumulus</strong>
+        </div>
+        <div class="menu-actions">
+          <button id="startBtn" class="primary-btn">PLAY</button>
+          <div class="menu-row">
+            <button id="instructionsBtn" class="secondary-btn">INSTRUCTIONS</button>
+            <button id="levelSelectBtn" class="secondary-btn">LEVEL SELECTION</button>
+          </div>
+          <button id="startSoundBtn" class="secondary-btn">SOUND: ON</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Instructions Overlay -->
+    <div id="instructionsOverlay" class="overlay hidden">
+      <div class="panel">
+        <div class="badge">DOCK MANUAL</div>
+        <h2>INSTRUCTIONS</h2>
         <div class="controls-grid">
-          <div class="ctrl-item"><strong>AIM</strong><span>Mouse Cursor</span></div>
+          <div class="ctrl-item"><strong>AIM</strong><span>Move Mouse Cursor</span></div>
           <div class="ctrl-item"><strong>CHARGE &amp; FIRE</strong><span>Hold &amp; Release Click / Space</span></div>
           <div class="ctrl-item"><strong>REEL IN</strong><span>Hold Click / Space (Watch Tension!)</span></div>
           <div class="ctrl-item"><strong>RHEOSTAT DIAL</strong><span>Scroll Wheel or A / D</span></div>
         </div>
-        <button id="startBtn" class="primary-btn">LAUNCH DOCK SHIFT</button>
+        <p class="subtitle">
+          Release tension before the meter hits red, or your line will snap and cost a spool. Dock sky-whales before the shift timer runs out!
+        </p>
+        <button id="closeInstructionsBtn" class="primary-btn">BACK TO DOCK</button>
+      </div>
+    </div>
+
+    <!-- Level Selection Overlay -->
+    <div id="levelSelectOverlay" class="overlay hidden">
+      <div class="panel">
+        <div class="badge">CHOOSE YOUR SHIFT</div>
+        <h2>LEVEL SELECTION</h2>
+        <div class="level-grid">
+          <button class="level-card active" data-level="0">
+            <span class="level-title">1. Calm Cumulus</span>
+            <span class="level-meta">90s Shift • 3 Spools • Gentle Winds</span>
+          </button>
+          <button class="level-card" data-level="1">
+            <span class="level-title">2. Tradewind Pier</span>
+            <span class="level-meta">75s Shift • 3 Spools • Brisk Whales</span>
+          </button>
+          <button class="level-card" data-level="2">
+            <span class="level-title">3. Stormfront Spire</span>
+            <span class="level-meta">60s Shift • 2 Spools • High Tension</span>
+          </button>
+        </div>
+        <button id="closeLevelSelectBtn" class="secondary-btn">BACK TO DOCK</button>
       </div>
     </div>
 
