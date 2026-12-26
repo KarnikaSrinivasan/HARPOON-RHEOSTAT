@@ -241,6 +241,12 @@
     floatingTexts.push({ x, y, text, color, life: 1.1 });
   }
 
+  // Moving obstacles for Level 2 & 3 timing challenges
+  const movingObstacles = [
+    { x: 615, y: 270, baseY: 270, r: 18, speed: 1.9, amp: 75 },
+    { x: 805, y: 210, baseY: 210, r: 18, speed: 2.3, amp: 65 }
+  ];
+
   // Solid platforms for accurate block collision detection
   const solidPlatforms = [
     { x: 0, y: DOCK_Y, w: 290, h: 26 },
@@ -275,6 +281,13 @@
     for (const other of interactables) {
       if (other.id !== blockId && Math.hypot(other.x - nextX, other.y - nextY) < other.r + radius + 4) {
         return "OBSTACLE COLLISION!";
+      }
+    }
+    if (currentLevelIdx > 0) {
+      for (const obs of movingObstacles) {
+        if (Math.hypot(obs.x - nextX, obs.y - nextY) < obs.r + radius + 4) {
+          return "MOVING OBSTACLE!";
+        }
       }
     }
     return null;
@@ -411,6 +424,7 @@
     }
 
     timeVal.textContent = Math.ceil(timeLeft);
+    timeVal.style.color = timeLeft <= 15 ? "#f43f5e" : "#d9a441";
   }
 
   function fireHarpoon() {
@@ -441,6 +455,13 @@
       const targetConveyorSpeed2 = 25 + lane2Rheostat * 165;
       smoothConveyorSpeed2 += (targetConveyorSpeed2 - smoothConveyorSpeed2) * Math.min(1, dt * 6);
       conveyorOffset2 = (conveyorOffset2 + smoothConveyorSpeed2 * dt) % 24;
+
+      if (currentLevelIdx > 0) {
+        const t = performance.now() * 0.001;
+        for (const obs of movingObstacles) {
+          obs.y = obs.baseY + Math.sin(t * obs.speed) * obs.amp;
+        }
+      }
       const winchSpeed = harpoon.mode === "TETHERED" && isHolding ? 6.5 : 1.2;
       winchAngle += winchSpeed * dt;
       for (const item of interactables) {
@@ -1096,6 +1117,24 @@
 
     drawWinchCables();
     drawPolarityConnections();
+    if (currentLevelIdx > 0) {
+      for (const obs of movingObstacles) {
+        ctx.save();
+        ctx.fillStyle = "rgba(244, 63, 94, 0.25)";
+        ctx.strokeStyle = "#f43f5e";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(obs.x, obs.y, obs.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#f6f1e7";
+        ctx.font = "bold 12px Segoe UI";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("!", obs.x, obs.y + 1);
+        ctx.restore();
+      }
+    }
     drawDock();
     drawInteractableHighlights();
     drawRheostatGauge();
