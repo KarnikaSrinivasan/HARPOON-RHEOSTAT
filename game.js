@@ -151,9 +151,9 @@
 
   // Selectable interactive controls (winches & polarity blocks)
   const interactables = [
-    { id: "main-winch", type: "winch", label: "Main Dock Winch", x: 206, y: DOCK_Y - 16, r: 22, linkedId: "pol-1", pulse: 0 },
-    { id: "mid-winch", type: "winch", label: "Mid-Sky Winch", x: W * 0.52 + 118, y: H - 169, r: 20, linkedId: "pol-2", pulse: 0 },
-    { id: "relay-winch", type: "winch", label: "Relay Pier Winch", x: W - 250 + 148, y: 196, r: 20, linkedId: "pol-1", pulse: 0 },
+    { id: "main-winch", type: "winch", label: "Main Dock Winch", x: 206, y: DOCK_Y - 16, r: 22, linkedId: "pol-1", pulse: 0, cableStress: 0, snapped: false, repairHits: 0 },
+    { id: "mid-winch", type: "winch", label: "Mid-Sky Winch", x: W * 0.52 + 118, y: H - 169, r: 20, linkedId: "pol-2", pulse: 0, cableStress: 0, snapped: false, repairHits: 0 },
+    { id: "relay-winch", type: "winch", label: "Relay Pier Winch", x: W - 250 + 148, y: 196, r: 20, linkedId: "pol-1", pulse: 0, cableStress: 0, snapped: false, repairHits: 0 },
     { id: "pol-1", type: "polarity", label: "Polarity Block A", x: 470, y: 245, baseY: 245, r: 22, polarity: 1, offsetDir: 1 },
     { id: "pol-2", type: "polarity", label: "Polarity Block B", x: 740, y: 315, baseY: 315, r: 22, polarity: -1, offsetDir: 1 }
   ];
@@ -354,6 +354,18 @@
       winchAngle += winchSpeed * dt;
       for (const item of interactables) {
         if (item.pulse > 0) item.pulse = Math.max(0, item.pulse - dt * 1.8);
+        if (item.type === "winch" && !item.snapped && state === "PLAYING") {
+          // High resistance slowly builds cable stress; lower resistance cools it down
+          const stressDelta = rheostat > 0.8 ? (rheostat - 0.75) * 0.25 : -0.14;
+          item.cableStress = Math.max(0, Math.min(1, item.cableStress + stressDelta * dt));
+          if (item.cableStress >= 1) {
+            item.snapped = true;
+            item.repairHits = 0;
+            audio.snap();
+            addParticles(item.x, item.y, "#f43f5e", 16);
+            addFloatingText(item.x - 36, item.y - 26, "CABLE SNAPPED!", "#f43f5e");
+          }
+        }
       }
     }
 
@@ -630,15 +642,40 @@
       if (!target) continue;
 
       ctx.save();
+      if (item.snapped) {
+        // Snapped cable: broken red segments + repair prompt
+        ctx.strokeStyle = "rgba(244, 63, 94, 0.55)";
+        ctx.lineWidth = 2;
+        ctx.setLineDash([4, 8]);
+        ctx.beginPath();
+        ctx.moveTo(item.x, item.y);
+        ctx.lineTo((item.x + target.x) * 0.48, (item.y + target.y) * 0.48);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.fillStyle = "#f43f5e";
+        ctx.font = "bold 10px Segoe UI";
+        ctx.fillText(`SNAPPED! [E] REPAIR (${item.repairHits}/3)`, item.x - 42, item.y - item.r - 10);
+        ctx.restore();
+        continue;
+      }
+
       const active = item.pulse > 0;
-      ctx.strokeStyle = active ? "#5eead4" : "rgba(217, 164, 65, 0.45)";
-      ctx.lineWidth = active ? 3 : 1.75;
+      const unstable = item.cableStress >= 0.7;
+      ctx.strokeStyle = unstable ? "#f43f5e" : active ? "#5eead4" : "rgba(217, 164, 65, 0.45)";
+      ctx.lineWidth = unstable || active ? 3 : 1.75;
       ctx.setLineDash(active ? [] : [6, 5]);
       ctx.beginPath();
       ctx.moveTo(item.x, item.y);
       ctx.lineTo(target.x, target.y);
       ctx.stroke();
       ctx.setLineDash([]);
+
+      if (unstable) {
+        ctx.fillStyle = "#f59e0b";
+        ctx.font = "bold 10px Segoe UI";
+        ctx.fillText("UNSTABLE!", (item.x + target.x) / 2 - 26, (item.y + target.y) / 2 - 8);
+      }
 
       // Expanding activation pulse ring on winch
       if (active) {
@@ -998,9 +1035,29 @@
       addParticles(item.x, item.y, item.polarity > 0 ? "#5eead4" : "#f43f5e", 10);
       addFloatingText(item.x - 24, item.y - 26, `POLARITY ${item.polarity > 0 ? "+" : "-"}`, "#f6f1e7");
     } else if (item.type === "winch") {
+      if (item.snapped) {
+        // Recover and reconnect snapped cable (instant if resistance <= 50%, else 3 presses)
+        item.repairHits += rheostat <= 0.5 ? 3 : 1;
+        audio.tick();
+        addParticles(item.x, item.y, "#f59e0b", 8);
+        if (item.repairHits >= 3) {
+          item.snapped = false;
+          item.cableStress = 0;
+          item.repairHits = 0;
+          score += 25;
+          audio.dock();
+          addFloatingText(item.x - 36, item.y - 26, "CABLE REPAIRED! +25", "#5eead4");
+          syncHud();
+        } else {
+          addFloatingText(item.x - 28, item.y - 24, `SPLICING ${item.repairHits}/3`, "#f59e0b");
+        }
+        return;
+      }
+
       audio.hit();
       winchAngle += 1.4;
       item.pulse = 1;
+      item.cableStress = Math.min(1, item.cableStress + 0.28 * rheostat);
       addParticles(item.x, item.y, "#5eead4", 12);
 
       // Move linked movable block along its vertical cable track with solid collision checks
