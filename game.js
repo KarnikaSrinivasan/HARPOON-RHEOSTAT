@@ -145,11 +145,11 @@
 
   // Selectable interactive controls (winches & polarity blocks)
   const interactables = [
-    { id: "main-winch", type: "winch", label: "Main Dock Winch", x: 206, y: DOCK_Y - 16, r: 22 },
-    { id: "mid-winch", type: "winch", label: "Mid-Sky Winch", x: W * 0.52 + 118, y: H - 169, r: 20 },
-    { id: "relay-winch", type: "winch", label: "Relay Pier Winch", x: W - 250 + 148, y: 196, r: 20 },
-    { id: "pol-1", type: "polarity", label: "Polarity Block A", x: 470, y: 245, r: 22, polarity: 1 },
-    { id: "pol-2", type: "polarity", label: "Polarity Block B", x: 740, y: 315, r: 22, polarity: -1 }
+    { id: "main-winch", type: "winch", label: "Main Dock Winch", x: 206, y: DOCK_Y - 16, r: 22, linkedId: "pol-1", pulse: 0 },
+    { id: "mid-winch", type: "winch", label: "Mid-Sky Winch", x: W * 0.52 + 118, y: H - 169, r: 20, linkedId: "pol-2", pulse: 0 },
+    { id: "relay-winch", type: "winch", label: "Relay Pier Winch", x: W - 250 + 148, y: 196, r: 20, linkedId: "pol-1", pulse: 0 },
+    { id: "pol-1", type: "polarity", label: "Polarity Block A", x: 470, y: 245, baseY: 245, r: 22, polarity: 1, offsetDir: 1 },
+    { id: "pol-2", type: "polarity", label: "Polarity Block B", x: 740, y: 315, baseY: 315, r: 22, polarity: -1, offsetDir: 1 }
   ];
 
   function initClouds() {
@@ -307,6 +307,9 @@
       conveyorOffset = (conveyorOffset + (40 + rheostat * 110) * dt) % 24;
       const winchSpeed = harpoon.mode === "TETHERED" && isHolding ? 6.5 : 1.2;
       winchAngle += winchSpeed * dt;
+      for (const item of interactables) {
+        if (item.pulse > 0) item.pulse = Math.max(0, item.pulse - dt * 1.8);
+      }
     }
 
     if (state !== "PLAYING") return;
@@ -570,6 +573,35 @@
     ctx.restore();
   }
 
+  function drawWinchCables() {
+    for (const item of interactables) {
+      if (item.type !== "winch" || !item.linkedId) continue;
+      const target = interactables.find((b) => b.id === item.linkedId);
+      if (!target) continue;
+
+      ctx.save();
+      const active = item.pulse > 0;
+      ctx.strokeStyle = active ? "#5eead4" : "rgba(217, 164, 65, 0.45)";
+      ctx.lineWidth = active ? 3 : 1.75;
+      ctx.setLineDash(active ? [] : [6, 5]);
+      ctx.beginPath();
+      ctx.moveTo(item.x, item.y);
+      ctx.lineTo(target.x, target.y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Expanding activation pulse ring on winch
+      if (active) {
+        ctx.strokeStyle = `rgba(94, 234, 212, ${item.pulse})`;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(item.x, item.y, item.r + (1 - item.pulse) * 26, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+
   function drawInteractableHighlights() {
     interactables.forEach((item, idx) => {
       const isSelected = idx === selectedControlIdx;
@@ -788,6 +820,7 @@
       }
     }
 
+    drawWinchCables();
     drawDock();
     drawInteractableHighlights();
     drawRheostatGauge();
@@ -838,6 +871,18 @@
     } else if (item.type === "winch") {
       audio.hit();
       winchAngle += 1.4;
+      item.pulse = 1;
+      addParticles(item.x, item.y, "#5eead4", 12);
+
+      // Move linked movable block along its vertical cable track
+      const linkedBlock = interactables.find((b) => b.id === item.linkedId);
+      if (linkedBlock) {
+        linkedBlock.y += 38 * linkedBlock.offsetDir;
+        if (Math.abs(linkedBlock.y - linkedBlock.baseY) > 65) {
+          linkedBlock.offsetDir *= -1;
+        }
+      }
+
       if (harpoon.mode === "TETHERED" && harpoon.target) {
         const w = harpoon.target;
         const toDockX = TURRET_X - w.x;
@@ -849,7 +894,7 @@
         addFloatingText(item.x - 20, item.y - 24, "WINCH SURGE!", "#5eead4");
       } else {
         rheostat = Math.min(1, rheostat + 0.1);
-        addFloatingText(item.x - 20, item.y - 24, "WINCH READY", "#d9a441");
+        addFloatingText(item.x - 20, item.y - 24, "WINCH ACTIVE!", "#5eead4");
       }
     }
   }
