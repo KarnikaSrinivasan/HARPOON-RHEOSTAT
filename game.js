@@ -168,6 +168,7 @@
   let polarityLinked = false;
   let completedBridges = [false, false];
   let tutorialStep = 0;
+  let tutorialMode = false;
 
   // Selectable interactive controls (winches & polarity blocks)
   const interactables = [
@@ -318,6 +319,7 @@
     floatingTexts = [];
     spawnTimer = 0.5;
     tutorialStep = 0;
+    tutorialMode = currentLevelIdx === 0;
     completedBridges = [false, false];
     polarityLinked = false;
     resetHarpoon();
@@ -406,15 +408,15 @@
     warningVal.textContent = activeCollisionMsg;
     warningVal.style.color = activeCollisionMsg === "CLEAR" ? "#5eead4" : "#f43f5e";
 
-    if (currentLevelIdx === 0) {
+    if (tutorialMode) {
       if (tutorialStep === 0) {
-        objectiveVal.textContent = "Step 1/3: Press [W] / [S] or Scroll to adjust Resistance & Conveyor Speed.";
+        objectiveVal.textContent = "TUTORIAL 1/4 — Movement: Press [A] / [D] or click a winch/block to select it.";
       } else if (tutorialStep === 1) {
-        objectiveVal.textContent = "Step 2/3: Press [E] to activate the Main Dock Winch.";
+        objectiveVal.textContent = "TUTORIAL 2/4 — Winch: Press [E] to activate the highlighted Main Dock Winch.";
       } else if (tutorialStep === 2) {
-        objectiveVal.textContent = "Step 3/3: Drag + and - blocks together to build a bridge, or harpoon a Sky-Whale!";
+        objectiveVal.textContent = "TUTORIAL 3/4 — Resistance: Press [W] / [S] to adjust resistance & conveyor speed.";
       } else {
-        objectiveVal.textContent = "Tutorial Complete! Dock Sky-Whales before the shift ends.";
+        objectiveVal.textContent = "TUTORIAL 4/4 — Polarity: Drag + and - blocks together to form a bridge!";
       }
     } else if (anySnapped) {
       objectiveVal.textContent = "Select the snapped winch and press [E] to repair the cable!";
@@ -484,12 +486,14 @@
 
     if (state !== "PLAYING") return;
 
-    timeLeft -= dt;
-    if (timeLeft <= 0) {
-      timeLeft = 0;
-      syncHud();
-      endGame("TIME");
-      return;
+    if (!tutorialMode) {
+      timeLeft -= dt;
+      if (timeLeft <= 0) {
+        timeLeft = 0;
+        syncHud();
+        endGame("TIME");
+        return;
+      }
     }
 
     // Aim turret toward mouse (clamped to upper-right / sky arc)
@@ -884,9 +888,12 @@
     const allConnected = connectedPairs === pairs.length;
     if (allConnected && !polarityLinked) {
       polarityLinked = true;
-      if (currentLevelIdx === 0 && tutorialStep === 2) tutorialStep = 3;
+      if (tutorialMode && tutorialStep === 3) {
+        tutorialMode = false;
+        addFloatingText(W / 2 - 90, 90, "TUTORIAL COMPLETE! SHIFT STARTED", "#5eead4");
+      }
       syncHud();
-      if (activeCollisionMsg === "CLEAR" && state === "PLAYING") {
+      if (!tutorialMode && activeCollisionMsg === "CLEAR" && state === "PLAYING") {
         setTimeout(() => {
           if (state === "PLAYING" && polarityLinked) showVictory();
         }, 600);
@@ -1219,7 +1226,10 @@
       audio.hit();
       winchAngle += 1.4;
       item.pulse = 1;
-      if (currentLevelIdx === 0 && tutorialStep === 1) tutorialStep = 2;
+      if (tutorialMode && tutorialStep === 1) {
+        tutorialStep = 2;
+        syncHud();
+      }
       item.cableStress = Math.min(1, item.cableStress + 0.28 * rheostat);
       addParticles(item.x, item.y, "#5eead4", 12);
 
@@ -1323,12 +1333,20 @@
       if (state === "PLAYING") {
         const len = getActiveInteractables().length;
         selectedControlIdx = (selectedControlIdx - 1 + len) % len;
+        if (tutorialMode && tutorialStep === 0) {
+          tutorialStep = 1;
+          syncHud();
+        }
         audio.tick();
       }
     } else if (e.code === "KeyD" || e.code === "ArrowRight") {
       if (state === "PLAYING") {
         const len = getActiveInteractables().length;
         selectedControlIdx = (selectedControlIdx + 1) % len;
+        if (tutorialMode && tutorialStep === 0) {
+          tutorialStep = 1;
+          syncHud();
+        }
         audio.tick();
       }
     } else if (e.code === "KeyE") {
@@ -1350,14 +1368,14 @@
     } else if (e.code === "KeyW" || e.code === "ArrowUp") {
       if (state === "PLAYING") {
         rheostat = Math.min(1, rheostat + 0.05);
-        if (currentLevelIdx === 0 && tutorialStep === 0) tutorialStep = 1;
+        if (tutorialMode && tutorialStep === 2) tutorialStep = 3;
         audio.tick();
         syncHud();
       }
     } else if (e.code === "KeyS" || e.code === "ArrowDown") {
       if (state === "PLAYING") {
         rheostat = Math.max(0.3, rheostat - 0.05);
-        if (currentLevelIdx === 0 && tutorialStep === 0) tutorialStep = 1;
+        if (tutorialMode && tutorialStep === 2) tutorialStep = 3;
         audio.tick();
         syncHud();
       }
