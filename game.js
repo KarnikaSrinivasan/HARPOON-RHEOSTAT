@@ -220,6 +220,42 @@
     floatingTexts.push({ x, y, text, color, life: 1.1 });
   }
 
+  // Solid platforms for accurate block collision detection
+  const solidPlatforms = [
+    { x: 0, y: DOCK_Y, w: 290, h: 26 },
+    { x: W - 250, y: 210, w: 170, h: 20 },
+    { x: W * 0.52, y: H - 155, w: 140, h: 20 }
+  ];
+
+  let lastWarningTime = 0;
+  function showCollisionWarning(x, y, msg) {
+    const now = performance.now();
+    if (now - lastWarningTime > 450) {
+      lastWarningTime = now;
+      audio.snap();
+      addFloatingText(x - 45, y - 28, msg, "#f43f5e");
+    }
+  }
+
+  function checkBlockCollision(blockId, nextX, nextY, radius) {
+    if (nextX - radius < 20 || nextX + radius > W - 20 || nextY - radius < 50 || nextY + radius > H - 110) {
+      return "BOUNDARY BLOCKED!";
+    }
+    for (const p of solidPlatforms) {
+      const closestX = Math.max(p.x, Math.min(nextX, p.x + p.w));
+      const closestY = Math.max(p.y, Math.min(nextY, p.y + p.h));
+      if (Math.hypot(nextX - closestX, nextY - closestY) < radius + 2) {
+        return "PLATFORM COLLISION!";
+      }
+    }
+    for (const other of interactables) {
+      if (other.id !== blockId && Math.hypot(other.x - nextX, other.y - nextY) < other.r + radius + 4) {
+        return "OBSTACLE COLLISION!";
+      }
+    }
+    return null;
+  }
+
   function resetHarpoon() {
     harpoon.mode = "IDLE";
     harpoon.x = TURRET_X;
@@ -942,17 +978,13 @@
     mouseY = ((e.clientY - rect.top) / rect.height) * H;
 
     if (draggingBlock && state === "PLAYING") {
-      const clampedX = Math.max(320, Math.min(W - 50, mouseX));
-      const clampedY = Math.max(70, Math.min(H - 130, mouseY));
-      const hitsOther = interactables.some(
-        (other) =>
-          other.id !== draggingBlock.id &&
-          Math.hypot(other.x - clampedX, other.y - clampedY) < other.r + draggingBlock.r + 4
-      );
-      if (!hitsOther) {
-        draggingBlock.x = clampedX;
-        draggingBlock.y = clampedY;
-        draggingBlock.baseY = clampedY;
+      const collision = checkBlockCollision(draggingBlock.id, mouseX, mouseY, draggingBlock.r);
+      if (!collision) {
+        draggingBlock.x = mouseX;
+        draggingBlock.y = mouseY;
+        draggingBlock.baseY = mouseY;
+      } else {
+        showCollisionWarning(draggingBlock.x, draggingBlock.y, collision);
       }
     }
   });
@@ -975,15 +1007,13 @@
       const linkedBlock = interactables.find((b) => b.id === item.linkedId);
       if (linkedBlock) {
         const nextY = linkedBlock.y + 38 * linkedBlock.offsetDir;
-        const hitsWall = nextY < 60 || nextY > H - 140;
-        const hitsOtherBlock = interactables.some(
-          (other) =>
-            other.id !== linkedBlock.id &&
-            Math.hypot(other.x - linkedBlock.x, other.y - nextY) < other.r + linkedBlock.r + 6
-        );
+        const collision = checkBlockCollision(linkedBlock.id, linkedBlock.x, nextY, linkedBlock.r);
 
-        if (hitsWall || hitsOtherBlock || Math.abs(nextY - linkedBlock.baseY) > 65) {
+        if (collision || Math.abs(nextY - linkedBlock.baseY) > 65) {
           linkedBlock.offsetDir *= -1;
+          if (collision) {
+            showCollisionWarning(linkedBlock.x, linkedBlock.y, collision);
+          }
         } else {
           linkedBlock.y = nextY;
         }
