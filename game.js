@@ -339,6 +339,14 @@
     polarityLinked = false;
     collisionCount = 0;
     activeCollisionMsg = "CLEAR";
+    for (const item of interactables) {
+      if (item.type === "winch") {
+        item.snapped = false;
+        item.cableStress = 0;
+        item.repairHits = 0;
+        item.pulse = 0;
+      }
+    }
     resetHarpoon();
     initClouds();
 
