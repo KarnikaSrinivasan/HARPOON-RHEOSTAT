@@ -1,0 +1,731 @@
+(() => {
+  "use strict";
+
+  const canvas = document.getElementById("gameCanvas");
+  const ctx = canvas.getContext("2d");
+
+  const W = canvas.width;
+  const H = canvas.height;
+
+  // UI elements
+  const hud = document.getElementById("hud");
+  const scoreVal = document.getElementById("scoreVal");
+  const dockedVal = document.getElementById("dockedVal");
+  const spoolsVal = document.getElementById("spoolsVal");
+  const timeVal = document.getElementById("timeVal");
+  const muteBtn = document.getElementById("muteBtn");
+  const pauseBtn = document.getElementById("pauseBtn");
+
+  const startOverlay = document.getElementById("startOverlay");
+  const pauseOverlay = document.getElementById("pauseOverlay");
+  const gameOverOverlay = document.getElementById("gameOverOverlay");
+
+  const startBtn = document.getElementById("startBtn");
+  const resumeBtn = document.getElementById("resumeBtn");
+  const restartFromPauseBtn = document.getElementById("restartFromPauseBtn");
+  const restartBtn = document.getElementById("restartBtn");
+
+  const finalScoreEl = document.getElementById("finalScore");
+  const finalDockedEl = document.getElementById("finalDocked");
+  const bestScoreEl = document.getElementById("bestScore");
+  const endReasonBadge = document.getElementById("endReasonBadge");
+  const endTitle = document.getElementById("endTitle");
+
+  // Web Audio Synthesizer (zero external assets)
+  const audio = {
+    ctx: null,
+    muted: false,
+    init() {
+      if (!this.ctx) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (AudioCtx) this.ctx = new AudioCtx();
+      }
+      if (this.ctx && this.ctx.state === "suspended") {
+        this.ctx.resume();
+      }
+    },
+    playTone(freq, duration, type = "sine", vol = 0.12, slideTo = null) {
+      if (this.muted || !this.ctx) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      if (slideTo) {
+        osc.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), now + duration);
+      }
+      gain.gain.setValueAtTime(vol, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + duration);
+    },
+    fire() {
+      this.playTone(320, 0.18, "sawtooth", 0.14, 95);
+    },
+    hit() {
+      this.playTone(180, 0.12, "triangle", 0.18, 420);
+    },
+    dock() {
+      this.playTone(440, 0.12, "sine", 0.14);
+      setTimeout(() => this.playTone(660, 0.2, "sine", 0.14), 80);
+    },
+    snap() {
+      this.playTone(140, 0.25, "square", 0.16, 45);
+    },
+    tick() {
+      this.playTone(520, 0.04, "sine", 0.05);
+    }
+  };
+
+  // Game constants
+  const DOCK_X = 135;
+  const DOCK_Y = H - 95;
+  const TURRET_X = DOCK_X + 26;
+  const TURRET_Y = DOCK_Y - 22;
+  const GRAVITY = 420;
+  const SHIFT_DURATION = 90;
+
+  // Game state
+  let state = "START"; // START | PLAYING | PAUSED | GAMEOVER
+  let score = 0;
+  let dockedCount = 0;
+  let spools = 3;
+  let timeLeft = SHIFT_DURATION;
+  let bestScore = Number(localStorage.getItem("harpoon_rheostat_best") || 0);
+
+  let mouseX = W * 0.55;
+  let mouseY = H * 0.35;
+  let isHolding = false;
+  let aimAngle = -0.45;
+
+  // Rheostat dial (0.3 to 1.0) controls base launch power & reel torque
+  let rheostat = 0.7;
+  let charge = 0; // 0..1 while holding to fire
+
+  // Harpoon state
+  const harpoon = {
+    mode: "IDLE", // IDLE | FLYING | TETHERED | RETRACTING
+    x: TURRET_X,
+    y: TURRET_Y,
+    vx: 0,
+    vy: 0,
+    angle: 0,
+    target: null,
+    tension: 0 // 0..1
+  };
+
+  // Entities
+  let whales = [];
+  let clouds = [];
+  let particles = [];
+  let floatingTexts = [];
+  let spawnTimer = 0;
+  let lastTime = 0;
+
+  function initClouds() {
+    clouds = [];
+    for (let i = 0; i < 14; i++) {
+      clouds.push({
+        x: Math.random() * W,
+        y: 60 + Math.random() * (H - 220),
+        scale: 0.6 + Math.random() * 1.1,
+        speed: 12 + Math.random() * 24,
+        alpha: 0.18 + Math.random() * 0.32
+      });
+    }
+  }
+
+  function spawnWhale() {
+    const fromLeft = Math.random() < 0.35;
+    const kinds = [
+      { name: "Aether-Pod", radius: 22, speed: 95, points: 120, pull: 0.42, color: "#5eead4", belly: "#ccfbf1" },
+      { name: "Cloud-Calf", radius: 32, speed: 75, points: 220, pull: 0.62, color: "#7dd3fc", belly: "#e0f2fe" },
+      { name: "Elder Sky-Whale", radius: 44, speed: 52, points: 380, pull: 0.85, color: "#c084fc", belly: "#f3e8ff" }
+    ];
+    const roll = Math.random();
+    const kind = roll < 0.45 ? kinds[0] : roll < 0.82 ? kinds[1] : kinds[2];
+
+    const y = 95 + Math.random() * (H - 310);
+    const x = fromLeft ? -70 : W + 70;
+    const dir = fromLeft ? 1 : -1;
+
+    whales.push({
+      ...kind,
+      x,
+      y,
+      baseY: y,
+      vx: dir * (kind.speed + Math.random() * 25),
+      dir,
+      bobPhase: Math.random() * Math.PI * 2,
+      tethered: false
+    });
+  }
+
+  function addParticles(x, y, color, count = 12) {
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = 40 + Math.random() * 140;
+      particles.push({
+        x,
+        y,
+        vx: Math.cos(a) * sp,
+        vy: Math.sin(a) * sp,
+        life: 0.5 + Math.random() * 0.4,
+        maxLife: 0.9,
+        color,
+        size: 2 + Math.random() * 3.5
+      });
+    }
+  }
+
+  function addFloatingText(x, y, text, color = "#f6f1e7") {
+    floatingTexts.push({ x, y, text, color, life: 1.1 });
+  }
+
+  function resetHarpoon() {
+    harpoon.mode = "IDLE";
+    harpoon.x = TURRET_X;
+    harpoon.y = TURRET_Y;
+    harpoon.vx = 0;
+    harpoon.vy = 0;
+    harpoon.target = null;
+    harpoon.tension = 0;
+    charge = 0;
+  }
+
+  function startGame() {
+    audio.init();
+    score = 0;
+    dockedCount = 0;
+    spools = 3;
+    timeLeft = SHIFT_DURATION;
+    rheostat = 0.7;
+    whales = [];
+    particles = [];
+    floatingTexts = [];
+    spawnTimer = 0.5;
+    resetHarpoon();
+    initClouds();
+
+    for (let i = 0; i < 4; i++) spawnWhale();
+
+    state = "PLAYING";
+    startOverlay.classList.add("hidden");
+    pauseOverlay.classList.add("hidden");
+    gameOverOverlay.classList.add("hidden");
+    hud.classList.remove("hidden");
+    syncHud();
+  }
+
+  function endGame(reason) {
+    state = "GAMEOVER";
+    isHolding = false;
+    if (score > bestScore) {
+      bestScore = score;
+      localStorage.setItem("harpoon_rheostat_best", String(bestScore));
+    }
+    endReasonBadge.textContent = reason === "SPOOLS" ? "ALL SPOOLS SNAPPED" : "SHIFT COMPLETE";
+    endTitle.textContent = reason === "SPOOLS" ? "LINE LOST" : "DOCK LOG";
+    finalScoreEl.textContent = score;
+    finalDockedEl.textContent = dockedCount;
+    bestScoreEl.textContent = bestScore;
+    gameOverOverlay.classList.remove("hidden");
+  }
+
+  function togglePause() {
+    if (state === "PLAYING") {
+      state = "PAUSED";
+      pauseOverlay.classList.remove("hidden");
+    } else if (state === "PAUSED") {
+      state = "PLAYING";
+      pauseOverlay.classList.add("hidden");
+      lastTime = performance.now();
+    }
+  }
+
+  function syncHud() {
+    scoreVal.textContent = score;
+    dockedVal.textContent = dockedCount;
+    spoolsVal.textContent = spools;
+    timeVal.textContent = Math.ceil(timeLeft);
+  }
+
+  function fireHarpoon() {
+    if (harpoon.mode !== "IDLE") return;
+    const power = 480 + (0.35 + charge * 0.65) * rheostat * 620;
+    harpoon.mode = "FLYING";
+    harpoon.x = TURRET_X + Math.cos(aimAngle) * 34;
+    harpoon.y = TURRET_Y + Math.sin(aimAngle) * 34;
+    harpoon.vx = Math.cos(aimAngle) * power;
+    harpoon.vy = Math.sin(aimAngle) * power;
+    harpoon.angle = aimAngle;
+    charge = 0;
+    audio.fire();
+    addParticles(harpoon.x, harpoon.y, "#f59e0b", 8);
+  }
+
+  function update(dt) {
+    if (state !== "PLAYING") return;
+
+    timeLeft -= dt;
+    if (timeLeft <= 0) {
+      timeLeft = 0;
+      syncHud();
+      endGame("TIME");
+      return;
+    }
+
+    // Aim turret toward mouse (clamped to upper-right / sky arc)
+    const dx = mouseX - TURRET_X;
+    const dy = mouseY - TURRET_Y;
+    aimAngle = Math.atan2(dy, dx);
+    if (aimAngle > -0.08) aimAngle = -0.08;
+    if (aimAngle < -Math.PI + 0.15) aimAngle = -Math.PI + 0.15;
+
+    // Clouds drift
+    for (const c of clouds) {
+      c.x += c.speed * dt;
+      if (c.x - 120 > W) c.x = -120;
+    }
+
+    // Spawn whales
+    spawnTimer -= dt;
+    if (spawnTimer <= 0 && whales.length < 7) {
+      spawnWhale();
+      spawnTimer = 1.6 + Math.random() * 1.4;
+    }
+
+    // Update whales
+    for (let i = whales.length - 1; i >= 0; i--) {
+      const w = whales[i];
+      if (!w.tethered) {
+        w.x += w.vx * dt;
+        w.bobPhase += dt * 2.2;
+        w.y = w.baseY + Math.sin(w.bobPhase) * 10;
+        if ((w.dir === 1 && w.x > W + 110) || (w.dir === -1 && w.x < -110)) {
+          whales.splice(i, 1);
+        }
+      }
+    }
+
+    // Charge rheostat if idle and holding
+    if (harpoon.mode === "IDLE" && isHolding) {
+      charge = Math.min(1, charge + dt * 1.45);
+    }
+
+    // Harpoon physics
+    if (harpoon.mode === "FLYING") {
+      harpoon.vy += GRAVITY * dt;
+      harpoon.x += harpoon.vx * dt;
+      harpoon.y += harpoon.vy * dt;
+      harpoon.angle = Math.atan2(harpoon.vy, harpoon.vx);
+
+      // Check hit with whales
+      for (const w of whales) {
+        const dist = Math.hypot(harpoon.x - w.x, harpoon.y - w.y);
+        if (dist <= w.radius + 10) {
+          harpoon.mode = "TETHERED";
+          harpoon.target = w;
+          harpoon.tension = 0.25;
+          w.tethered = true;
+          audio.hit();
+          addParticles(w.x, w.y, w.color, 14);
+          break;
+        }
+      }
+
+      // Out of bounds -> retract
+      if (harpoon.x < -30 || harpoon.x > W + 30 || harpoon.y > H + 30 || harpoon.y < -180) {
+        harpoon.mode = "RETRACTING";
+      }
+    } else if (harpoon.mode === "TETHERED" && harpoon.target) {
+      const w = harpoon.target;
+      const toDockX = TURRET_X - w.x;
+      const toDockY = TURRET_Y - w.y;
+      const dist = Math.hypot(toDockX, toDockY) || 1;
+      const nx = toDockX / dist;
+      const ny = toDockY / dist;
+
+      if (isHolding) {
+        // Reeling in with rheostat power
+        const reelSpeed = 140 + rheostat * 210;
+        w.x += nx * reelSpeed * dt;
+        w.y += ny * reelSpeed * dt;
+        harpoon.tension += (0.35 + w.pull * 0.45 * rheostat) * dt;
+      } else {
+        // Slacken line: whale pulls away slightly, tension drops
+        w.x += w.vx * 0.45 * dt;
+        w.y += Math.sin(performance.now() * 0.004) * 18 * dt;
+        harpoon.tension = Math.max(0.05, harpoon.tension - 0.55 * dt);
+      }
+
+      harpoon.x = w.x;
+      harpoon.y = w.y;
+
+      // Line snap check
+      if (harpoon.tension >= 1) {
+        audio.snap();
+        addParticles(w.x, w.y, "#f43f5e", 18);
+        addFloatingText(w.x, w.y - 20, "LINE SNAPPED!", "#f43f5e");
+        w.tethered = false;
+        spools -= 1;
+        resetHarpoon();
+        if (spools <= 0) {
+          syncHud();
+          endGame("SPOOLS");
+          return;
+        }
+      } else if (dist < 68) {
+        // Docked!
+        audio.dock();
+        score += w.points;
+        dockedCount += 1;
+        addParticles(TURRET_X, TURRET_Y - 20, "#5eead4", 22);
+        addFloatingText(TURRET_X + 20, TURRET_Y - 55, `+${w.points} ${w.name}`, "#5eead4");
+        const idx = whales.indexOf(w);
+        if (idx !== -1) whales.splice(idx, 1);
+        resetHarpoon();
+      }
+    } else if (harpoon.mode === "RETRACTING") {
+      const dxR = TURRET_X - harpoon.x;
+      const dyR = TURRET_Y - harpoon.y;
+      const d = Math.hypot(dxR, dyR);
+      if (d < 28) {
+        resetHarpoon();
+      } else {
+        const spd = 760;
+        harpoon.x += (dxR / d) * spd * dt;
+        harpoon.y += (dyR / d) * spd * dt;
+      }
+    }
+
+    // Particles
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.life -= dt;
+      if (p.life <= 0) particles.splice(i, 1);
+    }
+
+    // Floating texts
+    for (let i = floatingTexts.length - 1; i >= 0; i--) {
+      const ft = floatingTexts[i];
+      ft.y -= 32 * dt;
+      ft.life -= dt;
+      if (ft.life <= 0) floatingTexts.splice(i, 1);
+    }
+
+    syncHud();
+  }
+
+  function drawCloud(x, y, scale, alpha) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+    ctx.fillStyle = `rgba(226, 238, 250, ${alpha})`;
+    ctx.beginPath();
+    ctx.arc(0, 0, 28, 0, Math.PI * 2);
+    ctx.arc(28, -10, 34, 0, Math.PI * 2);
+    ctx.arc(62, -4, 26, 0, Math.PI * 2);
+    ctx.arc(32, 12, 26, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawWhale(w) {
+    ctx.save();
+    ctx.translate(w.x, w.y);
+    ctx.scale(w.dir, 1);
+
+    // Glow aura
+    ctx.fillStyle = w.tethered ? "rgba(244, 63, 94, 0.22)" : "rgba(94, 234, 212, 0.12)";
+    ctx.beginPath();
+    ctx.ellipse(0, 0, w.radius * 1.45, w.radius * 0.9, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Body
+    ctx.fillStyle = w.color;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, w.radius * 1.25, w.radius * 0.7, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Belly
+    ctx.fillStyle = w.belly;
+    ctx.beginPath();
+    ctx.ellipse(4, w.radius * 0.22, w.radius * 0.85, w.radius * 0.34, 0, 0, Math.PI);
+    ctx.fill();
+
+    // Tail fluke
+    ctx.fillStyle = w.color;
+    ctx.beginPath();
+    ctx.moveTo(-w.radius * 1.1, 0);
+    ctx.lineTo(-w.radius * 1.65, -w.radius * 0.45);
+    ctx.lineTo(-w.radius * 1.45, 0);
+    ctx.lineTo(-w.radius * 1.65, w.radius * 0.45);
+    ctx.closePath();
+    ctx.fill();
+
+    // Eye
+    ctx.fillStyle = "#0f172a";
+    ctx.beginPath();
+    ctx.arc(w.radius * 0.65, -w.radius * 0.12, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  function drawDock() {
+    // Cloud bank beneath dock
+    drawCloud(50, H - 30, 1.8, 0.55);
+    drawCloud(150, H - 20, 2.0, 0.6);
+    drawCloud(280, H - 25, 1.6, 0.45);
+
+    // Wooden & brass sky-dock pier
+    ctx.fillStyle = "#4b3621";
+    ctx.fillRect(0, DOCK_Y, 260, 24);
+    ctx.fillStyle = "#6e4e2e";
+    ctx.fillRect(0, DOCK_Y, 260, 8);
+
+    // Support struts
+    ctx.fillStyle = "#362516";
+    ctx.fillRect(45, DOCK_Y + 24, 16, 80);
+    ctx.fillRect(195, DOCK_Y + 24, 16, 80);
+
+    // Brass bollard / dock lantern
+    ctx.fillStyle = "#d9a441";
+    ctx.beginPath();
+    ctx.arc(235, DOCK_Y - 10, 8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "rgba(94, 234, 212, 0.5)";
+    ctx.beginPath();
+    ctx.arc(235, DOCK_Y - 10, 16, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Turret base
+    ctx.fillStyle = "#8c6222";
+    ctx.beginPath();
+    ctx.arc(TURRET_X, TURRET_Y + 14, 26, Math.PI, 0);
+    ctx.fill();
+
+    // Turret barrel
+    ctx.save();
+    ctx.translate(TURRET_X, TURRET_Y);
+    ctx.rotate(aimAngle);
+    ctx.fillStyle = "#d9a441";
+    ctx.fillRect(0, -7, 38, 14);
+    ctx.fillStyle = "#f6f1e7";
+    ctx.fillRect(32, -9, 8, 18);
+    ctx.restore();
+  }
+
+  function drawRheostatGauge() {
+    const gx = 28;
+    const gy = H - 175;
+
+    // Brass dial housing
+    ctx.fillStyle = "rgba(12, 24, 40, 0.85)";
+    ctx.strokeStyle = "#d9a441";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(gx - 12, gy - 12, 118, 62, 10);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#b8c7d9";
+    ctx.font = "bold 10px Segoe UI";
+    ctx.fillText("RHEOSTAT", gx, gy + 4);
+
+    // Power bar
+    ctx.fillStyle = "#1e293b";
+    ctx.fillRect(gx, gy + 12, 94, 10);
+    ctx.fillStyle = "#5eead4";
+    ctx.fillRect(gx, gy + 12, 94 * rheostat, 10);
+
+    // Charge or Tension bar
+    const subVal = harpoon.mode === "TETHERED" ? harpoon.tension : charge;
+    const subLabel = harpoon.mode === "TETHERED" ? "TENSION" : "CHARGE";
+    ctx.fillStyle = "#b8c7d9";
+    ctx.fillText(subLabel, gx, gy + 34);
+    ctx.fillStyle = "#1e293b";
+    ctx.fillRect(gx, gy + 38, 94, 8);
+    ctx.fillStyle = subVal > 0.78 ? "#f43f5e" : "#f59e0b";
+    ctx.fillRect(gx, gy + 38, 94 * Math.min(1, subVal), 8);
+  }
+
+  function draw() {
+    // Sky gradient
+    const grad = ctx.createLinearGradient(0, 0, 0, H);
+    grad.addColorStop(0, "#0e1b2e");
+    grad.addColorStop(0.55, "#1f3f66");
+    grad.addColorStop(1, "#35648c");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+
+    // Distant sun/moon glow
+    ctx.fillStyle = "rgba(246, 241, 231, 0.08)";
+    ctx.beginPath();
+    ctx.arc(W * 0.82, 120, 90, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Clouds
+    for (const c of clouds) {
+      drawCloud(c.x, c.y, c.scale, c.alpha);
+    }
+
+    // Whales
+    for (const w of whales) {
+      drawWhale(w);
+    }
+
+    // Harpoon tether line
+    if (harpoon.mode !== "IDLE") {
+      ctx.strokeStyle =
+        harpoon.mode === "TETHERED" && harpoon.tension > 0.75 ? "#f43f5e" : "#f6f1e7";
+      ctx.lineWidth = harpoon.mode === "TETHERED" ? 2.5 : 1.8;
+      ctx.beginPath();
+      ctx.moveTo(TURRET_X, TURRET_Y);
+      ctx.lineTo(harpoon.x, harpoon.y);
+      ctx.stroke();
+
+      // Harpoon head
+      ctx.save();
+      ctx.translate(harpoon.x, harpoon.y);
+      ctx.rotate(harpoon.angle);
+      ctx.fillStyle = "#d9a441";
+      ctx.beginPath();
+      ctx.moveTo(12, 0);
+      ctx.lineTo(-8, -6);
+      ctx.lineTo(-4, 0);
+      ctx.lineTo(-8, 6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Aim trajectory preview when idle
+    if (harpoon.mode === "IDLE" && state === "PLAYING") {
+      ctx.fillStyle = "rgba(217, 164, 65, 0.45)";
+      for (let i = 1; i <= 5; i++) {
+        const d = i * 24;
+        ctx.beginPath();
+        ctx.arc(
+          TURRET_X + Math.cos(aimAngle) * d,
+          TURRET_Y + Math.sin(aimAngle) * d,
+          2.5,
+          0,
+          Math.PI * 2
+        );
+        ctx.fill();
+      }
+    }
+
+    drawDock();
+    drawRheostatGauge();
+
+    // Particles
+    for (const p of particles) {
+      ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // Floating texts
+    ctx.font = "bold 15px Segoe UI";
+    for (const ft of floatingTexts) {
+      ctx.globalAlpha = Math.max(0, ft.life);
+      ctx.fillStyle = ft.color;
+      ctx.fillText(ft.text, ft.x, ft.y);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function loop(now) {
+    const dt = Math.min(0.05, (now - lastTime) / 1000 || 0);
+    lastTime = now;
+    update(dt);
+    draw();
+    requestAnimationFrame(loop);
+  }
+
+  // Input handlers
+  canvas.addEventListener("mousemove", (e) => {
+    const rect = canvas.getBoundingClientRect();
+    mouseX = ((e.clientX - rect.left) / rect.width) * W;
+    mouseY = ((e.clientY - rect.top) / rect.height) * H;
+  });
+
+  canvas.addEventListener("mousedown", () => {
+    if (state !== "PLAYING") return;
+    audio.init();
+    isHolding = true;
+  });
+
+  window.addEventListener("mouseup", () => {
+    if (state !== "PLAYING") return;
+    if (isHolding && harpoon.mode === "IDLE") {
+      fireHarpoon();
+    }
+    isHolding = false;
+  });
+
+  canvas.addEventListener(
+    "wheel",
+    (e) => {
+      if (state !== "PLAYING") return;
+      e.preventDefault();
+      rheostat = Math.max(0.3, Math.min(1, rheostat - Math.sign(e.deltaY) * 0.06));
+      audio.tick();
+    },
+    { passive: false }
+  );
+
+  window.addEventListener("keydown", (e) => {
+    if (e.code === "Space") {
+      if (state === "PLAYING") {
+        e.preventDefault();
+        audio.init();
+        isHolding = true;
+      }
+    } else if (e.code === "KeyA" || e.code === "ArrowLeft") {
+      rheostat = Math.max(0.3, rheostat - 0.06);
+    } else if (e.code === "KeyD" || e.code === "ArrowRight") {
+      rheostat = Math.min(1, rheostat + 0.06);
+    } else if (e.code === "KeyP") {
+      if (state === "PLAYING" || state === "PAUSED") togglePause();
+    } else if (e.code === "KeyM") {
+      audio.muted = !audio.muted;
+      muteBtn.textContent = audio.muted ? "SFX: OFF" : "SFX: ON";
+    }
+  });
+
+  window.addEventListener("keyup", (e) => {
+    if (e.code === "Space" && state === "PLAYING") {
+      if (isHolding && harpoon.mode === "IDLE") {
+        fireHarpoon();
+      }
+      isHolding = false;
+    }
+  });
+
+  muteBtn.addEventListener("click", () => {
+    audio.muted = !audio.muted;
+    muteBtn.textContent = audio.muted ? "SFX: OFF" : "SFX: ON";
+  });
+
+  pauseBtn.addEventListener("click", togglePause);
+  startBtn.addEventListener("click", startGame);
+  resumeBtn.addEventListener("click", togglePause);
+  restartFromPauseBtn.addEventListener("click", startGame);
+  restartBtn.addEventListener("click", startGame);
+
+  // Initial background render
+  initClouds();
+  lastTime = performance.now();
+  requestAnimationFrame(loop);
+})();
