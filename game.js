@@ -144,6 +144,10 @@
   let smoothConveyorSpeed = 25 + 0.7 * 165;
   let winchAngle = 0;
   let selectedControlIdx = 0;
+  let draggingBlock = null;
+  let dragStartX = 0;
+  let dragStartY = 0;
+  let polarityLinked = false;
 
   // Selectable interactive controls (winches & polarity blocks)
   const interactables = [
@@ -612,6 +616,39 @@
     }
   }
 
+  function drawPolarityConnections() {
+    const polBlocks = interactables.filter((b) => b.type === "polarity");
+    if (polBlocks.length < 2) {
+      polarityLinked = false;
+      return;
+    }
+    const [a, b] = polBlocks;
+    const dist = Math.hypot(a.x - b.x, a.y - b.y);
+    const opposite = a.polarity !== b.polarity;
+
+    if (opposite && dist <= 130) {
+      if (!polarityLinked) {
+        polarityLinked = true;
+        score += 50;
+        audio.dock();
+        addFloatingText((a.x + b.x) / 2 - 40, (a.y + b.y) / 2 - 20, "+50 POLARITY LINK!", "#5eead4");
+        syncHud();
+      }
+      ctx.save();
+      ctx.strokeStyle = "#5eead4";
+      ctx.lineWidth = 3.5;
+      ctx.shadowColor = "#5eead4";
+      ctx.shadowBlur = 10;
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+      ctx.stroke();
+      ctx.restore();
+    } else {
+      polarityLinked = false;
+    }
+  }
+
   function drawInteractableHighlights() {
     interactables.forEach((item, idx) => {
       const isSelected = idx === selectedControlIdx;
@@ -831,6 +868,7 @@
     }
 
     drawWinchCables();
+    drawPolarityConnections();
     drawDock();
     drawInteractableHighlights();
     drawRheostatGauge();
@@ -868,6 +906,21 @@
     const rect = canvas.getBoundingClientRect();
     mouseX = ((e.clientX - rect.left) / rect.width) * W;
     mouseY = ((e.clientY - rect.top) / rect.height) * H;
+
+    if (draggingBlock && state === "PLAYING") {
+      const clampedX = Math.max(320, Math.min(W - 50, mouseX));
+      const clampedY = Math.max(70, Math.min(H - 130, mouseY));
+      const hitsOther = interactables.some(
+        (other) =>
+          other.id !== draggingBlock.id &&
+          Math.hypot(other.x - clampedX, other.y - clampedY) < other.r + draggingBlock.r + 4
+      );
+      if (!hitsOther) {
+        draggingBlock.x = clampedX;
+        draggingBlock.y = clampedY;
+        draggingBlock.baseY = clampedY;
+      }
+    }
   });
 
   function activateSelectedControl() {
@@ -931,7 +984,10 @@
       if (Math.hypot(cx - item.x, cy - item.y) <= item.r + 6) {
         selectedControlIdx = i;
         if (item.type === "polarity") {
-          activateSelectedControl();
+          draggingBlock = item;
+          dragStartX = cx;
+          dragStartY = cy;
+          audio.tick();
         } else {
           audio.tick();
         }
@@ -942,8 +998,19 @@
     isHolding = true;
   });
 
-  window.addEventListener("mouseup", () => {
+  window.addEventListener("mouseup", (e) => {
     if (state !== "PLAYING") return;
+    if (draggingBlock) {
+      const rect = canvas.getBoundingClientRect();
+      const ux = ((e.clientX - rect.left) / rect.width) * W;
+      const uy = ((e.clientY - rect.top) / rect.height) * H;
+      // Quick click without dragging toggles polarity
+      if (Math.hypot(ux - dragStartX, uy - dragStartY) < 6) {
+        activateSelectedControl();
+      }
+      draggingBlock = null;
+      return;
+    }
     if (isHolding && harpoon.mode === "IDLE") {
       fireHarpoon();
     }
