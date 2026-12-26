@@ -631,21 +631,55 @@
         polarityLinked = true;
         score += 50;
         audio.dock();
-        addFloatingText((a.x + b.x) / 2 - 40, (a.y + b.y) / 2 - 20, "+50 POLARITY LINK!", "#5eead4");
+        addParticles((a.x + b.x) / 2, (a.y + b.y) / 2, "#5eead4", 18);
+        addFloatingText((a.x + b.x) / 2 - 52, (a.y + b.y) / 2 - 22, "BRIDGE COMPLETE! +50", "#5eead4");
         syncHud();
       }
+      // Stable sky-bridge deck between opposite-polarity blocks
+      const angle = Math.atan2(b.y - a.y, b.x - a.x);
       ctx.save();
-      ctx.strokeStyle = "#5eead4";
-      ctx.lineWidth = 3.5;
+      ctx.translate(a.x, a.y);
+      ctx.rotate(angle);
+
       ctx.shadowColor = "#5eead4";
-      ctx.shadowBlur = 10;
+      ctx.shadowBlur = 12;
+      ctx.fillStyle = "rgba(30, 41, 59, 0.9)";
+      ctx.strokeStyle = "#5eead4";
+      ctx.lineWidth = 2.5;
       ctx.beginPath();
-      ctx.moveTo(a.x, a.y);
-      ctx.lineTo(b.x, b.y);
+      ctx.roundRect(0, -8, dist, 16, 4);
+      ctx.fill();
       ctx.stroke();
+
+      // Bridge deck planks
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = "#d9a441";
+      ctx.lineWidth = 2;
+      for (let px = 14; px < dist - 10; px += 18) {
+        ctx.beginPath();
+        ctx.moveTo(px, -6);
+        ctx.lineTo(px, 6);
+        ctx.stroke();
+      }
       ctx.restore();
     } else {
       polarityLinked = false;
+      // Incompatible same-polarity blocks cannot form a bridge
+      if (!opposite && dist <= 130) {
+        ctx.save();
+        ctx.strokeStyle = "rgba(244, 63, 94, 0.65)";
+        ctx.lineWidth = 2;
+        ctx.setLineDash([4, 6]);
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = "#f43f5e";
+        ctx.font = "bold 10px Segoe UI";
+        ctx.fillText("INCOMPATIBLE", (a.x + b.x) / 2 - 34, (a.y + b.y) / 2 - 10);
+        ctx.restore();
+      }
     }
   }
 
