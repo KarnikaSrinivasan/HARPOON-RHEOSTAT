@@ -28,7 +28,14 @@
   const instructionsOverlay = document.getElementById("instructionsOverlay");
   const levelSelectOverlay = document.getElementById("levelSelectOverlay");
   const pauseOverlay = document.getElementById("pauseOverlay");
+  const victoryOverlay = document.getElementById("victoryOverlay");
   const gameOverOverlay = document.getElementById("gameOverOverlay");
+
+  const victoryScoreEl = document.getElementById("victoryScore");
+  const victoryDockedEl = document.getElementById("victoryDocked");
+  const nextLevelBtn = document.getElementById("nextLevelBtn");
+  const victoryRestartBtn = document.getElementById("victoryRestartBtn");
+  const victoryMenuBtn = document.getElementById("victoryMenuBtn");
 
   const startBtn = document.getElementById("startBtn");
   const instructionsBtn = document.getElementById("instructionsBtn");
@@ -299,10 +306,25 @@
     state = "PLAYING";
     startOverlay.classList.add("hidden");
     pauseOverlay.classList.add("hidden");
+    victoryOverlay.classList.add("hidden");
     gameOverOverlay.classList.add("hidden");
     hud.classList.remove("hidden");
     objectiveBanner.classList.remove("hidden");
     syncHud();
+  }
+
+  function showVictory() {
+    state = "GAMEOVER";
+    isHolding = false;
+    draggingBlock = null;
+    if (score > bestScore) {
+      bestScore = score;
+      localStorage.setItem("harpoon_rheostat_best", String(bestScore));
+    }
+    victoryScoreEl.textContent = score;
+    victoryDockedEl.textContent = dockedCount;
+    audio.dock();
+    victoryOverlay.classList.remove("hidden");
   }
 
   function endGame(reason) {
@@ -758,6 +780,11 @@
         addParticles((a.x + b.x) / 2, (a.y + b.y) / 2, "#5eead4", 18);
         addFloatingText((a.x + b.x) / 2 - 52, (a.y + b.y) / 2 - 22, "BRIDGE COMPLETE! +50", "#5eead4");
         syncHud();
+        if (currentLevelIdx === 0 && activeCollisionMsg === "CLEAR" && state === "PLAYING") {
+          setTimeout(() => {
+            if (state === "PLAYING" && polarityLinked) showVictory();
+          }, 600);
+        }
       }
       // Stable sky-bridge deck between opposite-polarity blocks
       const angle = Math.atan2(b.y - a.y, b.x - a.x);
@@ -1300,6 +1327,23 @@
   resumeBtn.addEventListener("click", togglePause);
   restartFromPauseBtn.addEventListener("click", startGame);
   restartBtn.addEventListener("click", startGame);
+
+  nextLevelBtn.addEventListener("click", () => {
+    currentLevelIdx = (currentLevelIdx + 1) % LEVELS.length;
+    selectedLevelLabel.textContent = LEVELS[currentLevelIdx].name;
+    levelCards.forEach((c, idx) => c.classList.toggle("active", idx === currentLevelIdx));
+    startGame();
+  });
+
+  victoryRestartBtn.addEventListener("click", startGame);
+
+  victoryMenuBtn.addEventListener("click", () => {
+    victoryOverlay.classList.add("hidden");
+    hud.classList.add("hidden");
+    objectiveBanner.classList.add("hidden");
+    state = "START";
+    startOverlay.classList.remove("hidden");
+  });
 
   // Initial background render
   initClouds();

@@ -203,6 +203,36 @@
       </div>
     </div>
 
+    <!-- Victory Overlay -->
+    <div id="victoryOverlay" class="overlay hidden">
+      <div class="panel compact">
+        <div class="badge">OBJECTIVES COMPLETE</div>
+        <h2>VICTORY!</h2>
+        <p class="subtitle">Stable bridge constructed and dock shift secured.</p>
+        <div class="stats-row">
+          <div class="stat-box">
+            <span class="hud-label">SCORE</span>
+            <span id="victoryScore" class="stat-num">0</span>
+          </div>
+          <div class="stat-box">
+            <span class="hud-label">DOCKED</span>
+            <span id="victoryDocked" class="stat-num">0</span>
+          </div>
+          <div class="stat-box">
+            <span class="hud-label">BRIDGE</span>
+            <span class="stat-num">100%</span>
+          </div>
+        </div>
+        <div class="menu-actions">
+          <button id="nextLevelBtn" class="primary-btn">NEXT LEVEL</button>
+          <div class="menu-row">
+            <button id="victoryRestartBtn" class="secondary-btn">RESTART</button>
+            <button id="victoryMenuBtn" class="secondary-btn">MAIN MENU</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <!-- Game Over Overlay -->
     <div id="gameOverOverlay" class="overlay hidden">
       <div class="panel compact">
